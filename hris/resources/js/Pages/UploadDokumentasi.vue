@@ -148,8 +148,8 @@
                                     {{ dokumentasi.file_type.toUpperCase() }}
                                 </td>
                                 <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-600">
-                                    {{ dokumentasi.uploaded_by }}
-                                </td>
+    {{ dokumentasi.user?.name ?? '-' }}
+</td>
                                 <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-600">
                                     {{ formatDate(dokumentasi.created_at) }}
                                 </td>

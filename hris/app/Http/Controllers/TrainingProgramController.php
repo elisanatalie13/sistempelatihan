@@ -60,9 +60,10 @@ class TrainingProgramController extends Controller
         ]);
         
        if ($request->sort === 'terbaru') {
-    $query->orderBy('training_date', 'desc')->orderBy('training_title', 'asc');
+    // Terbaru = training yang paling baru DITAMBAHKAN (berdasarkan id), bukan tanggal training
+    $query->orderBy('id', 'desc');
 } else {
-    // Default: urutan sesuai kapan program ditambahkan
+    // Default: urutan sesuai kapan program ditambahkan (dari yang paling lama)
     $query->orderBy('id', 'asc')->orderBy('training_title', 'asc');
 }
 

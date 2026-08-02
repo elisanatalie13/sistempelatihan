@@ -311,8 +311,8 @@ public function exportPDF(Request $request)
         $filename = 'Karyawan-' . date('Y-m-d-H-i-s') . '.xlsx';
 
         return Excel::download(
-            new KaryawanExport($data),
-            $filename
-        );
+    new KaryawanExport($data, date('d-m-Y H:i')),
+    $filename
+);
     }
 }

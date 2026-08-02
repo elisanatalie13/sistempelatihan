@@ -128,18 +128,11 @@ const handleDrop = (e) => {
 };
 
 const addFiles = (files) => {
-    // const remaining = 10 - props.existingCount;
-
-    // if (files.length > remaining) {
-    //     form.setError('files', `Maksimal ${remaining} file lagi`);
-    //     return;
-    // }
-
-    // const invalidFiles = files.filter(f => f.size > 5 * 1024 * 1024);
-    // if (invalidFiles.length > 0) {
-    //     form.setError('files', `File ${invalidFiles[0].name} melebihi 5MB`);
-    //     return;
-    // }
+    const invalidFiles = files.filter(f => f.size > 5 * 1024 * 1024);
+    if (invalidFiles.length > 0) {
+        alert('Ukuran file terlalu besar');
+        return;
+    }
 
     selectedFiles.value = [...selectedFiles.value, ...files];
     form.files = selectedFiles.value;

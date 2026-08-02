@@ -10,26 +10,26 @@ use Illuminate\Auth\Access\AuthorizationException;
 class UploadDokumentasiController extends Controller
 {
     public function index(Request $request)
-    {
-        $query = UploadDokumentasi::query();
+{
+    $query = UploadDokumentasi::with('user'); // 🔽 tambahkan with('user')
 
-        if ($request->input('search')) {
-            $search = $request->input('search');
-            $query->where('nama_file', 'like', "%{$search}%")
-                ->orWhere('uploaded_by', 'like', "%{$search}%");
-        }
-
-        $dokumentasis = $query->paginate((int) $request->input('per_page', 10))->withQueryString();
-
-        return Inertia::render('UploadDokumentasi', [
-            'dokumentasis' => $dokumentasis,
-            'filters' => [
-                'search' => $request->input('search', ''),
-                'per_page' => $request->input('per_page', 10),
-            ],
-            'userRole' => auth()->user()->role,
-        ]);
+    if ($request->input('search')) {
+        $search = $request->input('search');
+        $query->where('nama_file', 'like', "%{$search}%");
+        // catatan: search by uploaded_by dihapus karena sekarang isinya angka (id), bukan nama
     }
+
+    $dokumentasis = $query->paginate((int) $request->input('per_page', 10))->withQueryString();
+
+    return Inertia::render('UploadDokumentasi', [
+        'dokumentasis' => $dokumentasis,
+        'filters' => [
+            'search' => $request->input('search', ''),
+            'per_page' => $request->input('per_page', 10),
+        ],
+        'userRole' => auth()->user()->role,
+    ]);
+}
 
     public function store(Request $request)
     {
@@ -55,7 +55,7 @@ class UploadDokumentasiController extends Controller
                 'file_type' => $file->getClientOriginalExtension(),
                 'file_size' => $file->getSize(),
                 'tipe_konten' => $validated['tipe_konten'],
-                'uploaded_by' => auth()->user()->name ?? 'System',
+                'uploaded_by' => auth()->id(), // 🔽 diubah dari auth()->user()->name
                 'keterangan' => $validated['keterangan'] ?? null,
             ]);
 

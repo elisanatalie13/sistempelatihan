@@ -127,9 +127,13 @@ class UploadFileController extends Controller
     public function upload(Request $request, $category, $karyawanId)
 {
     $request->validate([
-        'files' => 'required|array',
-        'files.*' => 'file|mimes:pdf,doc,docx,xls,xlsx,jpg,jpeg,png', 
-    ]);
+            'files' => 'required|array',
+            'files.*' => 'file|mimes:pdf,doc,docx,xls,xlsx,jpg,jpeg,png|max:5120',
+        ], [
+            'files.*.max' => 'Ukuran file terlalu besar',
+            'files.*.mimes' => 'Format file tidak didukung',
+            'files.required' => 'Pilih minimal 1 file untuk diupload',
+        ]);
 
     $karyawan = Karyawan::findOrFail($karyawanId);
     $uploadedFiles = [];

@@ -309,8 +309,8 @@ const fileInput = ref(null);
 const handleFileSelect = (event) => {
     const file = event.target.files[0];
     if (file) {
-        if (file.size > 3 * 1024 * 1024) {
-            alert('Ukuran file tidak boleh lebih dari 3 MB');
+        if (file.size > 5 * 1024 * 1024) {
+            alert('Ukuran file terlalu besar');
             return;
         }
         if (!['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'].includes(file.type)) {
