@@ -7,6 +7,7 @@ use App\Exports\KaryawanExport;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Maatwebsite\Excel\Facades\Excel;
+use PDF; // ✅ TAMBAHAN
 
 class KaryawanController extends Controller
 {
@@ -238,7 +239,37 @@ class KaryawanController extends Controller
 
         return redirect()->back()->with('success', 'Karyawan berhasil dihapus');
     }
+public function exportPDF(Request $request)
+{
+    $query = Karyawan::query();
 
+    if ($request->search) {
+        $query->where(function ($q) use ($request) {
+            $q->where('nama_karyawan', 'like', '%' . $request->search . '%')
+              ->orWhere('nik', 'like', '%' . $request->search . '%');
+        });
+    }
+
+    if ($request->department && $request->department !== 'all') {
+        $query->where('department', $request->department);
+    }
+
+    if ($request->lok && $request->lok !== 'all') {
+        $query->where('lok', $request->lok);
+    }
+
+    $karyawan = $query->get();
+
+    $data = [
+        'karyawan' => $karyawan,
+        'date' => date('d F Y'),
+    ];
+
+    $pdf = PDF::loadView('pdf.karyawan', $data)
+        ->setPaper('a4', 'landscape');
+
+    return $pdf->download('Karyawan-' . date('Y-m-d-H-i-s') . '.pdf');
+}
     public function exportExcel(Request $request)
     {
         $query = Karyawan::query();
@@ -250,6 +281,8 @@ class KaryawanController extends Controller
           ->orWhere('nik', 'like', '%' . $request->search . '%');
     });
 }
+
+
 
         if ($request->department && $request->department !== 'all') {
             $query->where('department', $request->department);

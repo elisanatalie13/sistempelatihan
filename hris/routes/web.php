@@ -41,6 +41,7 @@ Route::middleware('auth')->group(function () {
 
     // Karyawan routes
     Route::get('/karyawan', [KaryawanController::class, 'index'])->name('karyawan.index');
+    Route::get('/karyawan/export-pdf', [KaryawanController::class, 'exportPDF'])->name('karyawan.export-pdf');
     Route::get('/karyawan/export-excel', [KaryawanController::class, 'exportExcel'])->name('karyawan.export-excel');
     Route::post('/karyawan', [KaryawanController::class, 'store'])->name('karyawan.store');
     Route::post('/karyawan/{karyawan}', [KaryawanController::class, 'update'])->name('karyawan.update');
