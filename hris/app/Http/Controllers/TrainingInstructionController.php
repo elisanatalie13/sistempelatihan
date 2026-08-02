@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\TrainingInstruction;
+use App\Models\TrainingProgram; // ✅ TAMBAHAN
 use App\Models\Karyawan;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -14,29 +15,25 @@ class TrainingInstructionController extends Controller
 {
     public function index(Request $request)
     {
-        $query = TrainingInstruction::query();
+        $query = TrainingInstruction::with(['trainingProgram', 'instrukturKaryawan', 'pesertaKaryawan']);
 
-        // Search
         if ($request->search) {
             $query->where('judul_pelatihan', 'like', '%' . $request->search . '%')
                 ->orWhere('kelompok', 'like', '%' . $request->search . '%');
         }
 
-        // Year filter
         if ($request->year) {
             $query->whereYear('tanggal', $request->year);
         }
 
         $instructions = $query->orderBy('id', 'desc')->paginate($request->per_page ?? 10)->onEachSide(0)->withQueryString();
 
-        // Get available years from training dates
         $years = TrainingInstruction::selectRaw('YEAR(tanggal) as year')
             ->distinct()
             ->orderBy('year', 'desc')
             ->pluck('year')
             ->toArray();
 
-        // If no years exist, provide current year as default
         if (empty($years)) {
             $years = [date('Y')];
         }
@@ -44,6 +41,41 @@ class TrainingInstructionController extends Controller
         return Inertia::render('TrainingInstruction', [
             'instructions' => $instructions,
             'years' => $years,
+            // ✅ UBAH: kirim id + training_title (bukan cuma pluck teks)
+            'trainingPrograms' => TrainingProgram::select(
+        'id',
+        'training_title',
+        'training_date', 'training_status',
+        'training_date_2', 'training_status_2',
+        'training_date_3', 'training_status_3',
+        'training_date_4', 'training_status_4',
+        'training_date_5', 'training_status_5'
+    )
+    ->orderBy('training_title')
+    ->get()
+    ->map(function ($program) {
+        $slots = [
+            ['date' => 'training_date', 'status' => 'training_status'],
+            ['date' => 'training_date_2', 'status' => 'training_status_2'],
+            ['date' => 'training_date_3', 'status' => 'training_status_3'],
+            ['date' => 'training_date_4', 'status' => 'training_status_4'],
+            ['date' => 'training_date_5', 'status' => 'training_status_5'],
+        ];
+
+        $tanggalAktual = null;
+        foreach ($slots as $slot) {
+            if ($program->{$slot['status']} === 'A' && $program->{$slot['date']}) {
+                $tanggalAktual = $program->{$slot['date']};
+                break;
+            }
+        }
+
+        return [
+            'id' => $program->id,
+            'training_title' => $program->training_title,
+            'tanggal_aktual' => $tanggalAktual,
+        ];
+    }),
             'filters' => [
                 'search' => $request->search ?? '',
                 'year' => $request->year ?? date('Y'),
@@ -56,6 +88,8 @@ class TrainingInstructionController extends Controller
     public function store(Request $request)
     {
         $validated = $request->validate([
+            'training_program_id' => 'nullable|exists:training_program,id', // ✅ TAMBAHAN
+            'instruktur_karyawan_id' => 'nullable|exists:karyawan,id', // ✅ TAMBAHKAN DI SINI
             'kelompok' => 'required|string',
             'tempat' => 'required|string',
             'tanggal' => 'required|date',
@@ -72,12 +106,19 @@ class TrainingInstructionController extends Controller
 
         TrainingInstruction::create($validated);
 
+        // ✅ TAMBAHAN: sync ulang pivot
+        // $niks = collect($validated['participants'] ?? [])->pluck('nik')->filter();
+        // $karyawanIds = Karyawan::whereIn('nik', $niks)->pluck('id');
+        // $trainingInstruction->pesertaKaryawan()->sync($karyawanIds);
+
         return redirect()->back()->with('success', 'Training Instruction berhasil ditambahkan');
     }
 
     public function update(Request $request, TrainingInstruction $trainingInstruction)
     {
         $validated = $request->validate([
+            'training_program_id' => 'nullable|exists:training_program,id', // ✅ TAMBAHAN
+            'instruktur_karyawan_id' => 'nullable|exists:karyawan,id', // ✅ TAMBAHKAN DI SINI
             'kelompok' => 'required|string',
             'tempat' => 'required|string',
             'tanggal' => 'required|date',
@@ -93,6 +134,33 @@ class TrainingInstructionController extends Controller
         ]);
 
         $trainingInstruction->update($validated);
+         // ✅ Konversi format participants: Instruction -> Attendance (tambah nama_peserta)
+    $participantsForAttendance = collect($validated['participants'] ?? [])->map(function ($p) {
+        return [
+            'nama_karyawan' => $p['nama_karyawan'] ?? '',
+            'nik' => $p['nik'] ?? '',
+            'nama_peserta' => $p['nama_karyawan'] ?? '', // ✅ duplikasi dari nama_karyawan
+            'jabatan' => $p['jabatan'] ?? '',
+            'department' => $p['department'] ?? '',
+        ];
+    })->toArray();
+
+    // ✅ Sync perubahan ke Training Attendance yang terhubung
+    \App\Models\TrainingAttendance::where('training_instruction_id', $trainingInstruction->id)
+        ->update([
+            'kelompok' => $validated['kelompok'],
+            'tempat' => $validated['tempat'],
+            'tanggal' => $validated['tanggal'],
+            'waktu_dari' => $validated['waktu_dari'],
+            'waktu_sampai' => $validated['waktu_sampai'],
+            'topik' => $validated['judul_pelatihan'],
+            'instruktur' => $validated['instruktur'],
+            'participants' => json_encode($participantsForAttendance), // ✅ tambahan ini
+        ]);
+        // ✅ TAMBAHAN: sync ulang pivot
+        // $niks = collect($validated['participants'] ?? [])->pluck('nik')->filter();
+        // $karyawanIds = Karyawan::whereIn('nik', $niks)->pluck('id');
+        // $trainingInstruction->pesertaKaryawan()->sync($karyawanIds);
 
         return redirect()->back()->with('success', 'Training Instruction berhasil diperbarui');
     }
@@ -129,7 +197,6 @@ class TrainingInstructionController extends Controller
 
     public function exportPDF(Request $request, $id = null)
     {
-        // If ID is provided, export single instruction
         if ($id) {
             $instruction = TrainingInstruction::findOrFail($id);
 
@@ -154,7 +221,6 @@ class TrainingInstructionController extends Controller
             return $pdf->download('Training-Instruction-' . $instruction->id . '-' . date('Y-m-d') . '.pdf');
         }
 
-        // Otherwise export all (for listing purposes)
         $query = TrainingInstruction::query();
 
         if ($request->search) {
@@ -253,17 +319,11 @@ class TrainingInstructionController extends Controller
         );
     }
 
-    /**
-     * Export single instruction to PDF by ID
-     */
     public function exportPdfById($id)
     {
         return $this->exportPDF(request(), $id);
     }
 
-    /**
-     * Export single instruction to Excel by ID
-     */
     public function exportExcelById($id)
     {
         $instruction = TrainingInstruction::findOrFail($id);

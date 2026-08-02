@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\TrainingAttendance;
+use App\Models\TrainingInstruction; // ✅ TAMBAHAN
 use App\Models\Karyawan;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -98,6 +99,26 @@ class TrainingAttendanceController extends Controller
             'attendances' => $attendances,
             'years' => $years,
             'jabatans' => $jabatans,
+            // ✅ TAMBAHAN: daftar training_instruction untuk dropdown topik
+            'trainingInstructions' => TrainingInstruction::select(
+    'id',
+    'judul_pelatihan',
+    'tempat',
+    'tanggal',
+    'waktu_dari',
+    'waktu_sampai',
+    'instruktur',
+    'instruktur_karyawan_id',
+    'participants'
+)
+    ->with('instrukturKaryawan:id,jabatan')
+    ->orderBy('judul_pelatihan')
+    ->get()
+    ->map(function ($instruction) {
+        $instruction->jabatan_instruktur = $instruction->instrukturKaryawan->jabatan ?? null;
+        return $instruction;
+    }),
+
             'filters' => [
                 'search' => $request->search,
                 'year' => $request->year,
@@ -108,21 +129,22 @@ class TrainingAttendanceController extends Controller
     }
 
     public function store(Request $request)
-    {
-        $validated = $request->validate([
-            'kelompok' => 'required|string',
-            'tempat' => 'required|string',
-            'tanggal' => 'required|date',
-            'waktu_dari' => 'required|date_format:H:i',
-            'waktu_sampai' => 'required|date_format:H:i',
-            'topik' => 'required|string',
-            'instruktur' => 'required|string',
-            'jabatan' => 'nullable|string',
-            'remarks' => 'nullable|string',
-            'participants' => 'nullable|array',
-        ]);
+{
+    $validated = $request->validate([
+        'training_instruction_id' => 'nullable|exists:training_instruction,id', // ✅ TAMBAHAN
+        'kelompok' => 'required|string',
+        'tempat' => 'required|string',
+        'tanggal' => 'required|date',
+        'waktu_dari' => 'required|date_format:H:i',
+        'waktu_sampai' => 'required|date_format:H:i',
+        'topik' => 'required|string',
+        'instruktur' => 'required|string',
+        'jabatan' => 'nullable|string',
+        'remarks' => 'nullable|string',
+        'participants' => 'nullable|array',
+    ]);
 
-        TrainingAttendance::create($validated);
+    TrainingAttendance::create($validated);
 
         return back()->with('success', 'Training Attendance berhasil ditambahkan');
     }
@@ -130,6 +152,8 @@ class TrainingAttendanceController extends Controller
     public function update(Request $request, TrainingAttendance $trainingAttendance)
     {
         $validated = $request->validate([
+            'training_instruction_id' => 'nullable|exists:training_instruction,id', // ✅ TAMBAHAN
+
             'kelompok' => 'required|string',
             'tempat' => 'required|string',
             'tanggal' => 'required|date',
@@ -137,6 +161,7 @@ class TrainingAttendanceController extends Controller
             'waktu_sampai' => 'required|date_format:H:i',
             'topik' => 'required|string',
             'instruktur' => 'required|string',
+            'instruktur_jabatan' => 'nullable|string', // ✅ TAMBAHAN
             'jabatan' => 'nullable|string',
             'remarks' => 'nullable|string',
             'participants' => 'nullable|array',

@@ -38,4 +38,9 @@ class TrainingProgram extends Model
         'evaluation_date' => 'date',
         'participants' => 'array',
     ];
+     // ✅ TAMBAHAN: relasi kebalikannya
+    public function trainingInstructions()
+    {
+        return $this->hasMany(TrainingInstruction::class, 'training_program_id');
+    }
 }

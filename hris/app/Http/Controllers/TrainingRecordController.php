@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\TrainingRecord;
+use App\Models\TrainingProgram;
+use App\Models\TrainingInstruction;
 use App\Models\Karyawan;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -13,45 +15,77 @@ use Maatwebsite\Excel\Facades\Excel;
 class TrainingRecordController extends Controller
 {
     public function index(Request $request)
-    {
-        $query = TrainingRecord::query();
+{
+    $query = TrainingRecord::query();
 
-        // ✅ FIX UTAMA: Bungkus search dengan closure
-        if ($request->has('search') && $request->search) {
-            $query->where(function ($q) use ($request) {
-                $q->where('nama_karyawan', 'like', '%' . $request->search . '%')
-                    ->orWhere('kelompok', 'like', '%' . $request->search . '%')
-                    ->orWhereJsonContains('training_details->*.no_training', $request->search);
-            });
-        }
-
-        if ($request->filled('department')) {
-            $query->where('department', $request->department);
-        }
-
-        if ($request->filled('branch')) {
-            $branch = $request->branch;
-            $query->whereHas('karyawan', function ($q) use ($branch) {
-                $q->where('lok', $branch);
-            });
-        }
-
-        // Di method index() controller, tambahkan with():
-        $records = $query->with('karyawan:id,nik,lok,department,jabatan') // ✅ Eager load hanya kolom yang diperlukan
-            ->paginate($request->get('per_page', 10))
-            ->withQueryString();
-
-        return Inertia::render('TrainingRecord', [
-            'records' => $records,
-            'filters' => [
-                'search' => $request->search,
-                'department' => $request->department,
-                'branch' => $request->branch,
-            ],
-            'departments' => \App\Models\Karyawan::distinct()->pluck('department')->toArray(),
-            'userRole' => auth()->user()->role,
-        ]);
+    if ($request->has('search') && $request->search) {
+        $query->where(function ($q) use ($request) {
+            $q->where('nama_karyawan', 'like', '%' . $request->search . '%')
+                ->orWhere('kelompok', 'like', '%' . $request->search . '%')
+                ->orWhereJsonContains('training_details->*.no_training', $request->search);
+        });
     }
+
+    if ($request->filled('department')) {
+        $query->where('department', $request->department);
+    }
+
+    if ($request->filled('branch')) {
+        $branch = $request->branch;
+        $query->whereHas('karyawan', function ($q) use ($branch) {
+            $q->where('lok', $branch);
+        });
+    }
+
+    $records = $query->with('karyawan:id,nik,lok,department,jabatan')
+        ->paginate($request->get('per_page', 10))
+        ->withQueryString();
+
+    // ✅ TAMBAHAN: Hitung row_number per tahun (sama seperti di TrainingProgramController)
+    $allPrograms = TrainingProgram::orderBy('id', 'asc')
+        ->orderBy('training_title', 'asc')
+        ->get();
+
+    $rowNumberMap = [];
+    $yearCounts = [];
+
+    foreach ($allPrograms as $item) {
+        $year = date('Y', strtotime($item->training_date));
+        $yearCounts[$year] = ($yearCounts[$year] ?? 0) + 1;
+        $rowNumberMap[$item->id] = $yearCounts[$year];
+    }
+
+    // ✅ TAMBAHAN: Ambil instruktur dari training_instruction yang terhubung ke tiap program
+    $instructionsByProgram = TrainingInstruction::whereNotNull('training_program_id')
+        ->select('training_program_id', 'instruktur')
+        ->get()
+        ->groupBy('training_program_id')
+        ->map(fn($group) => $group->first()->instruktur);
+
+    // ✅ TAMBAHAN: Gabungkan training_title + row_number + instruktur jadi satu paket untuk dropdown
+    $trainingPrograms = $allPrograms->map(function ($program) use ($rowNumberMap, $instructionsByProgram) {
+        return [
+            'id' => $program->id,
+            'training_title' => $program->training_title,
+            'training_date' => $program->training_date,
+            'type' => $program->type,
+            'row_number' => $rowNumberMap[$program->id] ?? $program->id,
+            'instruktur' => $instructionsByProgram[$program->id] ?? '',
+        ];
+    });
+
+    return Inertia::render('TrainingRecord', [
+        'records' => $records,
+        'filters' => [
+            'search' => $request->search,
+            'department' => $request->department,
+            'branch' => $request->branch,
+        ],
+        'departments' => \App\Models\Karyawan::distinct()->pluck('department')->toArray(),
+        'trainingPrograms' => $trainingPrograms, // ✅ UBAH: sudah termasuk row_number & instruktur
+        'userRole' => auth()->user()->role,
+    ]);
+}
 
     public function store(Request $request)
     {
@@ -68,16 +102,28 @@ class TrainingRecordController extends Controller
             'position' => 'required|string',
             'department' => 'required|string',
             'training_details' => 'nullable|array',
-            'training_details.*.no_training' => 'nullable|string',
+            'training_details.*.no_training' => 'nullable', // ✅ FIX
             'training_details.*.tanggal' => 'nullable|string',
             'training_details.*.description' => 'nullable|string',
             'training_details.*.instructure' => 'nullable|string',
             'training_details.*.remarks' => 'nullable|string',
+            'training_details.*.program_id' => 'nullable|integer', // ✅ baru
         ]);
+
+         // ✅ TAMBAHAN: Cari karyawan berdasarkan id_no, lalu isi karyawan_id otomatis
+    $karyawan = Karyawan::where('nik', $validated['id_no'])->first();
+    $validated['karyawan_id'] = $karyawan?->id;
 
         \Log::info('Validated data:', $validated);
 
         $record = TrainingRecord::create($validated);
+
+        // ✅ TAMBAHAN: sync training_program dari training_details ke pivot
+$programIds = collect($validated['training_details'] ?? [])
+    ->pluck('program_id')
+    ->filter()
+    ->unique();
+$record->trainingPrograms()->sync($programIds);
 
         \Log::info('Created record:', [
             'id' => $record->id,
@@ -96,14 +142,25 @@ class TrainingRecordController extends Controller
             'position' => 'required|string',
             'department' => 'required|string',
             'training_details' => 'nullable|array',
-            'training_details.*.no_training' => 'nullable|string',
+            'training_details.*.no_training' => 'nullable', // ✅ FIX
             'training_details.*.tanggal' => 'nullable|string',
             'training_details.*.description' => 'nullable|string',
             'training_details.*.instructure' => 'nullable|string',
             'training_details.*.remarks' => 'nullable|string',
+            'training_details.*.program_id' => 'nullable|integer', // ✅ baru
         ]);
 
+        // ✅ TAMBAHAN: Cari ulang karyawan_id berdasarkan id_no terbaru
+    $karyawan = Karyawan::where('nik', $validated['id_no'])->first();
+    $validated['karyawan_id'] = $karyawan?->id;
+
         $trainingRecord->update($validated);
+        // ✅ TAMBAHAN: sync ulang training_program
+$programIds = collect($validated['training_details'] ?? [])
+    ->pluck('program_id')
+    ->filter()
+    ->unique();
+$trainingRecord->trainingPrograms()->sync($programIds);
 
         return back()->with('success', 'Training Record berhasil diperbarui');
     }

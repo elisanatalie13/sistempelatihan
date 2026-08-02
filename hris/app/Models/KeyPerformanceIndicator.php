@@ -20,4 +20,15 @@ class KeyPerformanceIndicator extends Model
         'tanggal_dari' => 'date',
         'tanggal_sampai' => 'date',
     ];
+
+    // ✅ TAMBAHAN
+    public function trainingPrograms()
+    {
+        return $this->belongsToMany(
+            TrainingProgram::class,
+            'key_performance_indicator_training_program',
+            'key_performance_indicator_id',
+            'training_program_id'
+        );
+    }
 }

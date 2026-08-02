@@ -95,13 +95,14 @@ Route::middleware('auth')->group(function () {
         [App\Http\Controllers\TrainingRecordController::class, 'deleteDetail'])
         ->name('training-record.detail.delete');
 
-    // Key Performance Indicator routes
-    Route::get('/key-performance-indicator', [KeyPerformanceIndicatorController::class, 'index'])->name('key-performance-indicator.index');
-    Route::post('/key-performance-indicator', [KeyPerformanceIndicatorController::class, 'store'])->name('key-performance-indicator.store');
-    Route::post('/key-performance-indicator/{keyPerformanceIndicator}', [KeyPerformanceIndicatorController::class, 'update'])->name('key-performance-indicator.update');
-    Route::delete('/key-performance-indicator/{keyPerformanceIndicator}', [KeyPerformanceIndicatorController::class, 'destroy'])->name('key-performance-indicator.destroy');
-    Route::get('/key-performance-indicator/export-pdf', [KeyPerformanceIndicatorController::class, 'exportPDF'])->name('key-performance-indicator.export-pdf');
-    Route::get('/key-performance-indicator/export-excel', [KeyPerformanceIndicatorController::class, 'exportExcel'])->name('key-performance-indicator.export-excel');
+   // Key Performance Indicator routes
+Route::get('/key-performance-indicator', [KeyPerformanceIndicatorController::class, 'index'])->name('key-performance-indicator.index');
+Route::get('/key-performance-indicator/calculate', [KeyPerformanceIndicatorController::class, 'calculate'])->name('key-performance-indicator.calculate'); // ✅ TAMBAHKAN DI SINI
+Route::post('/key-performance-indicator', [KeyPerformanceIndicatorController::class, 'store'])->name('key-performance-indicator.store');
+Route::post('/key-performance-indicator/{keyPerformanceIndicator}', [KeyPerformanceIndicatorController::class, 'update'])->name('key-performance-indicator.update');
+Route::delete('/key-performance-indicator/{keyPerformanceIndicator}', [KeyPerformanceIndicatorController::class, 'destroy'])->name('key-performance-indicator.destroy');
+Route::get('/key-performance-indicator/export-pdf', [KeyPerformanceIndicatorController::class, 'exportPDF'])->name('key-performance-indicator.export-pdf');
+Route::get('/key-performance-indicator/export-excel', [KeyPerformanceIndicatorController::class, 'exportExcel'])->name('key-performance-indicator.export-excel');
 
     // Training Evaluation routes
     Route::get('/training-evaluation', [TrainingEvaluationController::class, 'index'])->name('training-evaluation.index');

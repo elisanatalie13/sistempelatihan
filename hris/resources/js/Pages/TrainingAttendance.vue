@@ -21,17 +21,19 @@ const props = defineProps({
         type: Array,
         default: () => []
     },
+     trainingInstructions: { type: Array, default: () => [] }, 
+
     userRole: { type: String, required: true },
 });
 const canCreate = computed(() => true); // Semua role bisa create & read
 
 const canUpdate = computed(() => {
-    const roles = ['HRD Training Batam', 'HRD Manajer Jakarta', 'HRD Asisten Manajer Jakarta', 'HRD Personalia Batam', 'HRD Payroll Batam'];
+    const roles = ['HRD Training Batam','HRD Asisten Manajer Jakarta',];
     return roles.includes(props.userRole);
 });
 
 const canDelete = computed(() => {
-    const roles = ['HRD Training Batam', 'HRD Manajer Jakarta', 'HRD Personalia Batam'];
+    const roles = ['HRD Training Batam',];
     return roles.includes(props.userRole);
 });
 
@@ -42,6 +44,8 @@ const editingId = ref(null);
 const detailData = ref(null);
 
 const form = useForm({
+     training_instruction_id: null, // ✅ TAMBAHAN
+
     kelompok: 'PT. Pipa Mas Putih',
     tempat: '',
     tanggal: '',
@@ -78,6 +82,50 @@ const participantSearch = ref('');
 const selectedParticipants = ref([]);
 const karyawanSearchResults = ref([]);
 const showKaryawanDropdown = ref(false);
+
+// Autocomplete variables for topik (from training_instruction table)
+const showTopikDropdown = ref(false);
+const topikSearchResults = ref([]);
+
+const searchTopik = (keyword) => {
+    if (!keyword) {
+        topikSearchResults.value = props.trainingInstructions.slice(0, 10);
+        showTopikDropdown.value = true;
+        return;
+    }
+    topikSearchResults.value = props.trainingInstructions.filter((instruction) =>
+        instruction.judul_pelatihan.toLowerCase().includes(keyword.toLowerCase()),
+    );
+    showTopikDropdown.value = true;
+};
+
+const selectTopik = (instruction) => {
+    console.log('FULL DATA:', instruction); // ← tambahkan baris ini paling atas
+    
+    form.training_instruction_id = instruction.id;
+    form.topik = instruction.judul_pelatihan;
+    form.tempat = instruction.tempat;
+    form.tanggal = instruction.tanggal
+        ? new Date(instruction.tanggal).toISOString().split('T')[0]
+        : '';
+    form.waktu_dari = instruction.waktu_dari ? instruction.waktu_dari.substring(0, 5) : '';
+    form.waktu_sampai = instruction.waktu_sampai ? instruction.waktu_sampai.substring(0, 5) : '';
+    form.instruktur = instruction.instruktur;
+    form.jabatan = instruction.jabatan_instruktur || ''; // ✅ TAMBAHAN: auto-fill jabatan instruktur
+     // ✅ TAMBAHAN: auto-fill peserta dari training_instruction
+    if (instruction.participants && instruction.participants.length > 0) {
+        selectedParticipants.value = instruction.participants;
+        form.participants = instruction.participants;
+    }
+    showTopikDropdown.value = false;
+};
+
+const closeTopikDropdown = () => {
+    setTimeout(() => {
+        showTopikDropdown.value = false;
+    }, 200);
+};
+
 // ===== PAGINATION: Manual Range Generator dengan Ellipsis =====
 const paginationRange = computed(() => {
     const currentPage = props.attendances.current_page || 1;
@@ -192,6 +240,11 @@ const openModal = () => {
 
     karyawanSearchResults.value = [];
     showKaryawanDropdown.value = false;
+
+    // ✅ TAMBAHAN: reset topik dropdown
+    topikSearchResults.value = [];
+    showTopikDropdown.value = false;
+
 };
 
 const addParticipant = (participant) => {
@@ -221,6 +274,9 @@ const removeParticipant = (index) => {
 const openEditModal = (item) => {
     isEditing.value = true;
     editingId.value = item.id;
+
+      form.training_instruction_id = item.training_instruction_id; // ✅ TAMBAHAN
+                    
     form.kelompok = item.kelompok;
     form.tempat = item.tempat;
     form.tanggal = item.tanggal ? new Date(item.tanggal).toISOString().split('T')[0] : '';
@@ -243,6 +299,11 @@ const closeModal = () => {
     // Reset karyawan dropdown states
     karyawanSearchResults.value = [];
     showKaryawanDropdown.value = false;
+
+    // ✅ TAMBAHAN
+    topikSearchResults.value = [];
+    showTopikDropdown.value = false;
+    
 };
 
 const openDetailModal = (item) => {
@@ -517,16 +578,42 @@ const exportExcelById = (id) => {
                 <form @submit.prevent="submit" class="p-6 space-y-4">
                     <!-- Row 1 -->
                     <div class="grid grid-cols-2 gap-4">
-                        <div>
-                            <label class="block text-sm font-medium text-gray-700 mb-1">Topik</label>
+                       <div>
+    <label class="block text-sm font-medium text-gray-700 mb-1">Topik</label>
 
-                            <textarea v-model="form.topik" rows="5" class="w-full border border-gray-300 rounded px-3 py-2 text-sm 
-           focus:outline-none focus:ring-2 focus:ring-blue-500 
-           resize-y break-words whitespace-normal">
-                    </textarea>
+    <div class="relative">
+        <textarea
+            v-model="form.topik"
+            @input="searchTopik(form.topik)"
+            @focus="searchTopik(form.topik)"
+            @blur="closeTopikDropdown"
+            rows="5"
+            class="w-full border border-gray-300 rounded px-3 py-2 text-sm 
+               focus:outline-none focus:ring-2 focus:ring-blue-500 
+               resize-y break-words whitespace-normal"
+        ></textarea>
 
-                            <p v-if="form.errors.topik" class="text-red-600 text-sm mt-1">{{ form.errors.topik }}</p>
-                        </div>
+        <!-- Dropdown daftar topik dari Training Instruction -->
+        <div
+            v-if="showTopikDropdown && topikSearchResults.length > 0"
+            class="absolute z-10 w-full mt-1 bg-white border border-gray-300 rounded-lg shadow-lg max-h-60 overflow-y-auto"
+        >
+            <div
+                v-for="instruction in topikSearchResults"
+                :key="instruction.id"
+                @mousedown="selectTopik(instruction)"
+                class="px-4 py-2 hover:bg-gray-100 cursor-pointer text-sm"
+            >
+                {{ instruction.judul_pelatihan }}
+            </div>
+        </div>
+    </div>
+
+    <p v-if="form.errors.topik" class="text-red-600 text-sm mt-1">{{ form.errors.topik }}</p>
+    <p v-else class="text-gray-500 text-xs mt-1">
+        Ketik manual atau pilih dari daftar Training Instruction
+    </p>
+</div>
                         <div>
                             <label class="block text-sm font-medium text-gray-700 mb-1">Kelompok</label>
                             <input v-model="form.kelompok" type="text"

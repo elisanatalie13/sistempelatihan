@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\TrainingEvaluation;
+use App\Models\TrainingProgram; // ✅ TAMBAHAN
 use App\Models\Karyawan;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -87,16 +88,21 @@ class TrainingEvaluationController extends Controller
             ->toArray();
 
         return Inertia::render('TrainingEvaluation', [
-            'evaluations' => $evaluations,
-            'years' => $years,
-            'filters' => [
-                'search' => $request->search,
-                'per_page' => $request->get('per_page', 10),
-                'branch' => $request->branch, // ✅ Tambahkan branch ke filters
-                'year' => $request->year ?? 'all',
-            ],
-            'userRole' => auth()->user()->role,
-        ]);
+    'evaluations' => $evaluations,
+    'years' => $years,
+    'years' => $years,
+// ✅ TAMBAHAN
+'trainingPrograms' => TrainingProgram::select('id', 'training_title', 'evaluation_date')
+    ->orderBy('training_title')
+    ->get(),
+'filters' => [
+        'search' => $request->search,
+        'per_page' => $request->get('per_page', 10),
+        'branch' => $request->branch,
+        'year' => $request->year ?? 'all',
+    ],
+    'userRole' => auth()->user()->role,
+]);
     }
 
 
@@ -104,9 +110,11 @@ class TrainingEvaluationController extends Controller
     {
         // dd($request->all());
         $validated = $request->validate([
+            'training_program_id' => 'nullable|exists:training_program,id', // ✅ TAMBAHAN
             'judul_pelatihan' => 'required|string',
             'nama_penilai' => 'required|string',
             'penilai_nik' => 'nullable|string',
+            'penilai_karyawan_id' => 'nullable|exists:karyawan,id', // ✅ TAMBAHAN
             'departemen' => 'required|string',
             'jabatan' => 'required|string',
             'before_training' => 'nullable|array',
@@ -114,6 +122,7 @@ class TrainingEvaluationController extends Controller
             'komentar' => 'nullable|string',
             'training_ulang' => 'required|string',
             'nama_peserta' => 'nullable|string',
+            'peserta_karyawan_id' => 'nullable|exists:karyawan,id', // ✅ TAMBAHAN
             'peserta_nik' => 'nullable|string',
             'departemen_peserta' => 'nullable|string',
             'seksi_peserta' => 'nullable|string',
@@ -162,6 +171,7 @@ class TrainingEvaluationController extends Controller
     public function update(Request $request, TrainingEvaluation $trainingEvaluation)
     {
         $validated = $request->validate([
+            'training_program_id' => 'nullable|exists:training_program,id', // ✅ TAMBAHAN
             'judul_pelatihan' => 'required|string',
             'nama_penilai' => 'required|string',
             'penilai_nik' => 'nullable|string',

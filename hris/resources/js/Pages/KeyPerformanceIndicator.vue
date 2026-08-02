@@ -2,6 +2,7 @@
 import DashboardLayout from '@/Layouts/DashboardLayout.vue';
 import { Head, useForm, Link } from '@inertiajs/vue3';
 import { ref, watch, computed } from 'vue';
+import axios from 'axios'; // ✅ TAMBAHAN
 
 const props = defineProps({
     indicators: {
@@ -20,12 +21,12 @@ const props = defineProps({
 const canCreate = computed(() => true); // Semua role bisa create & read
 
 const canUpdate = computed(() => {
-    const roles = ['HRD Training Batam', 'HRD Manajer Jakarta', 'HRD Asisten Manajer Jakarta', 'HRD Personalia Batam', 'HRD Payroll Batam'];
+    const roles = ['HRD Training Batam','HRD Asisten Manajer Jakarta',];
     return roles.includes(props.userRole);
 });
 
 const canDelete = computed(() => {
-    const roles = ['HRD Training Batam', 'HRD Manajer Jakarta', 'HRD Personalia Batam'];
+    const roles = ['HRD Training Batam',];
     return roles.includes(props.userRole);
 });
 const showModal = ref(false);
@@ -52,6 +53,28 @@ watch([() => form.aktual, () => form.plan], ([aktual, plan]) => {
         const hasil = (parseInt(aktual) / parseInt(plan)) * 100;
         form.hasil = hasil.toFixed(2);
     }
+});
+
+// ✅ TAMBAHAN: auto-fill aktual & plan dari training_program saat tanggal diisi
+const calculatePlanAktual = async () => {
+    if (!form.tanggal_dari || !form.tanggal_sampai) return;
+
+    try {
+        const response = await axios.get(route('key-performance-indicator.calculate'), {
+            params: {
+                tanggal_dari: form.tanggal_dari,
+                tanggal_sampai: form.tanggal_sampai,
+            }
+        });
+        form.aktual = response.data.aktual;
+        form.plan = response.data.plan;
+    } catch (error) {
+        console.error('Error calculating plan/aktual:', error);
+    }
+};
+
+watch([() => form.tanggal_dari, () => form.tanggal_sampai], () => {
+    calculatePlanAktual();
 });
 
 const openModal = () => {
@@ -373,20 +396,22 @@ const buildUrl = (page) => {
                     </div>
 
                     <!-- Row 2 - Aktual -->
-                    <div>
-                        <label class="block text-sm font-medium text-gray-700 mb-1">Aktual</label>
-                        <input v-model="form.aktual" type="number"
-                            class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
-                        <p v-if="form.errors.aktual" class="text-red-600 text-sm mt-1">{{ form.errors.aktual }}</p>
-                    </div>
+<div>
+    <label class="block text-sm font-medium text-gray-700 mb-1">Aktual (Otomatis)</label>
+    <input v-model="form.aktual" type="number" readonly
+        class="w-full border border-gray-300 rounded px-3 py-2 text-sm bg-gray-100 cursor-not-allowed" />
+    <p v-if="form.errors.aktual" class="text-red-600 text-sm mt-1">{{ form.errors.aktual }}</p>
+    <p v-else class="text-gray-500 text-xs mt-1">Dihitung otomatis dari Training Program (status Actual)</p>
+</div>
 
                     <!-- Row 3 - Plan -->
-                    <div>
-                        <label class="block text-sm font-medium text-gray-700 mb-1">Plan</label>
-                        <input v-model="form.plan" type="number"
-                            class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
-                        <p v-if="form.errors.plan" class="text-red-600 text-sm mt-1">{{ form.errors.plan }}</p>
-                    </div>
+<div>
+    <label class="block text-sm font-medium text-gray-700 mb-1">Plan (Otomatis)</label>
+    <input v-model="form.plan" type="number" readonly
+        class="w-full border border-gray-300 rounded px-3 py-2 text-sm bg-gray-100 cursor-not-allowed" />
+    <p v-if="form.errors.plan" class="text-red-600 text-sm mt-1">{{ form.errors.plan }}</p>
+    <p v-else class="text-gray-500 text-xs mt-1">Dihitung otomatis dari Training Program (status Plan)</p>
+</div>
 
                     <!-- Row 4 - Hasil -->
                     <div>

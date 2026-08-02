@@ -22,6 +22,10 @@ const props = defineProps({
         type: Array,
         default: () => []
     },
+    months: {
+    type: Object,
+    default: () => ({})
+},
     filters: {
         type: Object,
         default: () => ({})
@@ -30,12 +34,12 @@ const props = defineProps({
 const canCreate = computed(() => true); // Semua role bisa create & read
 
 const canUpdate = computed(() => {
-    const roles = ['HRD Training Batam', 'HRD Manajer Jakarta', 'HRD Asisten Manajer Jakarta', 'HRD Personalia Batam', 'HRD Payroll Batam'];
+    const roles = ['HRD Training Batam','HRD Asisten Manajer Jakarta',];
     return roles.includes(props.userRole);
 });
 
 const canDelete = computed(() => {
-    const roles = ['HRD Training Batam', 'HRD Manajer Jakarta', 'HRD Personalia Batam'];
+    const roles = ['HRD Training Batam',];
     return roles.includes(props.userRole);
 });
 const showModal = ref(false);
@@ -72,6 +76,8 @@ const searchForm = useForm({
     department: props.filters.department || 'all',
     location: props.filters.location || 'all',
     year: props.filters.year || 'all',
+    month: props.filters.month || 'all',
+    sort: props.filters.sort || 'default',
     per_page: props.filters.per_page || 10
 });
 
@@ -91,6 +97,8 @@ const buildPageUrl = (page) => {
     if (searchForm.department && searchForm.department !== 'all') params.set('department', searchForm.department);
     if (searchForm.location && searchForm.location !== 'all') params.set('location', searchForm.location);
     if (searchForm.year && searchForm.year !== 'all') params.set('year', searchForm.year);
+    if (searchForm.month && searchForm.month !== 'all') params.set('month', searchForm.month);
+    if (searchForm.sort && searchForm.sort !== 'default') params.set('sort', searchForm.sort);
     if (searchForm.per_page && searchForm.per_page !== 10) params.set('per_page', searchForm.per_page);
     params.set('page', page);
 
@@ -228,6 +236,12 @@ const exportPDF = () => {
     if (searchForm.year && searchForm.year !== 'all') {
         queryParams.year = searchForm.year;
     }
+     if (searchForm.month && searchForm.month !== 'all') {
+        queryParams.month = searchForm.month;
+    }
+    if (searchForm.sort) {
+        queryParams.sort = searchForm.sort;
+    }
 
     const queryString = Object.keys(queryParams).length > 0
         ? '?' + new URLSearchParams(queryParams).toString()
@@ -258,6 +272,12 @@ const exportExcel = () => {
 
     if (searchForm.year && searchForm.year !== 'all') {
         queryParams.year = searchForm.year;
+    }
+    if (searchForm.month && searchForm.month !== 'all') {
+        queryParams.month = searchForm.month;
+    }
+    if (searchForm.sort) {
+        queryParams.sort = searchForm.sort;
     }
 
     const queryString = Object.keys(queryParams).length > 0
@@ -420,6 +440,26 @@ onBeforeUnmount(() => {
                             </option>
                         </select>
                     </div>
+
+                    <!-- Month Filter -->
+<div class="flex items-center gap-2">
+    <select v-model="searchForm.month" @change="handleSearch"
+        class="border border-gray-300 rounded px-3 py-2 text-sm">
+        <option value="all">All Month</option>
+        <option v-for="(name, num) in (months || {})" :key="num" :value="num">
+            {{ name }}
+        </option>
+    </select>
+</div>
+
+<!-- Sort Filter -->
+<div class="flex items-center gap-2">
+    <select v-model="searchForm.sort" @change="handleSearch"
+        class="border border-gray-300 rounded px-3 py-2 text-sm">
+        <option value="default">Urutan Upload</option>
+        <option value="terbaru">Terbaru</option>
+    </select>
+</div>
 
                     <!-- Search -->
                     <div class="flex items-center gap-2 flex-1">

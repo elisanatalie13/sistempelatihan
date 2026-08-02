@@ -15,16 +15,17 @@ const props = defineProps({
         default: () => ({})
     },
     years: { type: Array, default: () => [] },
+    trainingPrograms: { type: Array, default: () => [] }, // ✅ TAMBAHAN
     userRole: { type: String, required: true },
 });
 
 const canCreate = computed(() => true);
 const canUpdate = computed(() => {
-    const roles = ['HRD Training Batam', 'HRD Manajer Jakarta', 'HRD Asisten Manajer Jakarta', 'HRD Personalia Batam', 'HRD Payroll Batam'];
+    const roles = ['HRD Training Batam','HRD Asisten Manajer Jakarta',];
     return roles.includes(props.userRole);
 });
 const canDelete = computed(() => {
-    const roles = ['HRD Training Batam', 'HRD Manajer Jakarta', 'HRD Personalia Batam'];
+    const roles = ['HRD Training Batam',];
     return roles.includes(props.userRole);
 });
 
@@ -41,6 +42,40 @@ const penilaiSearchResults = ref([]);
 // Autocomplete variables for participant (peserta)
 const showPesertaDropdown = ref(false);
 const pesertaSearchResults = ref([]);
+
+// ✅ SISIPKAN DI SINI — kode baru dari step 4c
+// Autocomplete variables for judul_pelatihan (from training_program table)
+const showJudulDropdown = ref(false);
+const judulSearchResults = ref([]);
+
+const searchTrainingTitle = (keyword) => {
+    if (!keyword) {
+        judulSearchResults.value = props.trainingPrograms.slice(0, 10);
+        showJudulDropdown.value = true;
+        return;
+    }
+    judulSearchResults.value = props.trainingPrograms.filter((program) =>
+        program.training_title.toLowerCase().includes(keyword.toLowerCase()),
+    );
+    showJudulDropdown.value = true;
+};
+
+const selectTrainingTitle = (program) => {
+    form.judul_pelatihan = program.training_title;
+    form.training_program_id = program.id;
+    // ✅ TAMBAHAN: auto-fill tanggal evaluasi dari training_program
+    form.tanggal = program.evaluation_date
+        ? new Date(program.evaluation_date).toISOString().split('T')[0]
+        : '';
+    showJudulDropdown.value = false;
+};
+
+const closeJudulDropdown = () => {
+    setTimeout(() => {
+        showJudulDropdown.value = false;
+    }, 200);
+};
+// ✅ SAMPAI SINI
 
 // Fungsi untuk menghitung rata-rata dari array nilai
 const calculateAverage = (trainingArray) => {
@@ -94,9 +129,11 @@ const afterConversion = computed(() => {
 
 
 const form = useForm({
+    training_program_id: null, // ✅ TAMBAHAN
     tanggal: '',
     judul_pelatihan: '',
     nama_penilai: '',
+    penilai_karyawan_id: null, // ✅ TAMBAHAN
     departemen: '',
     jabatan: '',
     metode_evaluasi: '',
@@ -122,6 +159,7 @@ const form = useForm({
     training_ulang: 'Tidak',
     nama_peserta: '',
     peserta_nik: '',
+    peserta_karyawan_id: null, // ✅ TAMBAHAN
     departemen_peserta: '',
     seksi_peserta: '',
     jabatan_peserta: '',
@@ -234,14 +272,19 @@ const openModal = () => {
     pesertaSearchResults.value = [];
     showPenilaiDropdown.value = false;
     showPesertaDropdown.value = false;
+    // ✅ TAMBAHAN: reset judul dropdown states
+    judulSearchResults.value = [];
+    showJudulDropdown.value = false;
     showModal.value = true;
 };
 
 const openEditModal = (item) => {
     isEditing.value = true;
     editingId.value = item.id;
+    form.training_program_id = item.training_program_id; // ✅ TAMBAHAN
     form.judul_pelatihan = item.judul_pelatihan;
     form.nama_penilai = item.nama_penilai;
+    form.penilai_karyawan_id = item.penilai_karyawan_id || null; // ✅ TAMBAHAN
     form.penilai_nik = item.penilai_nik || '';
     form.departemen = item.departemen;
     form.jabatan = item.jabatan;
@@ -253,6 +296,7 @@ const openEditModal = (item) => {
     form.komentar = item.komentar || '';
     form.training_ulang = item.training_ulang || 'Tidak';
     form.nama_peserta = item.nama_peserta || '';
+    form.peserta_karyawan_id = item.peserta_karyawan_id || null; // ✅ TAMBAHAN
     form.peserta_nik = item.peserta_nik || '';
     form.departemen_peserta = item.departemen_peserta || '';
     form.seksi_peserta = item.seksi_peserta || '';
@@ -268,6 +312,9 @@ const closeModal = () => {
     pesertaSearchResults.value = [];
     showPenilaiDropdown.value = false;
     showPesertaDropdown.value = false;
+    // ✅ TAMBAHAN
+    judulSearchResults.value = [];
+    showJudulDropdown.value = false;
 };
 
 const openDetailModal = (item) => {
@@ -318,6 +365,7 @@ const searchPenilai = async (query) => {
 const selectPenilai = (karyawan) => {
     form.nama_penilai = karyawan.nama_karyawan;
     form.penilai_nik = karyawan.nik;
+    form.penilai_karyawan_id = karyawan.id; // ✅ ini yang bikin relasi tersimpan
     form.departemen = karyawan.department;
     form.jabatan = karyawan.jabatan;
     showPenilaiDropdown.value = false;
@@ -349,6 +397,7 @@ const searchPeserta = async (query) => {
 const selectPeserta = (karyawan) => {
     form.nama_peserta = karyawan.nama_karyawan;
     form.peserta_nik = karyawan.nik;
+    form.peserta_karyawan_id = karyawan.id; // ✅ ini yang bikin relasi tersimpan
     form.departemen_peserta = karyawan.department;
     form.seksi_peserta = karyawan.seksi || '';
     form.jabatan_peserta = karyawan.jabatan;
@@ -662,13 +711,39 @@ const formatDate = (date) => {
 
                 <form @submit.prevent="submit" class="p-6 space-y-6">
                     <!-- Row 1: Judul Pelatihan -->
-                    <div>
-                        <label class="block text-sm font-medium text-gray-700 mb-1">Judul Pelatihan</label>
-                        <input v-model="form.judul_pelatihan" type="text"
-                            class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
-                        <p v-if="form.errors.judul_pelatihan" class="text-red-600 text-sm mt-1">{{
-                            form.errors.judul_pelatihan }}</p>
-                    </div>
+<div>
+    <label class="block text-sm font-medium text-gray-700 mb-1">Judul Pelatihan</label>
+    <div class="relative">
+        <input
+            v-model="form.judul_pelatihan"
+            @input="searchTrainingTitle(form.judul_pelatihan)"
+            @focus="searchTrainingTitle(form.judul_pelatihan)"
+            @blur="closeJudulDropdown"
+            type="text"
+            autocomplete="off"
+            class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+
+        <!-- Dropdown daftar judul dari Training Program -->
+        <div
+            v-if="showJudulDropdown && judulSearchResults.length > 0"
+            class="absolute z-10 w-full mt-1 bg-white border border-gray-300 rounded-lg shadow-lg max-h-60 overflow-y-auto"
+        >
+            <div
+                v-for="program in judulSearchResults"
+                :key="program.id"
+                @mousedown="selectTrainingTitle(program)"
+                class="px-4 py-2 hover:bg-gray-100 cursor-pointer text-sm"
+            >
+                {{ program.training_title }}
+            </div>
+        </div>
+    </div>
+    <p v-if="form.errors.judul_pelatihan" class="text-red-600 text-sm mt-1">{{
+        form.errors.judul_pelatihan }}</p>
+    <p v-else class="text-gray-500 text-xs mt-1">
+        Ketik manual atau pilih dari daftar Training Program
+    </p>
+</div>
 
 
 

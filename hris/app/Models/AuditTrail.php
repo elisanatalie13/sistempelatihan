@@ -35,6 +35,11 @@ class AuditTrail extends Model
         'created_at' => 'datetime',
     ];
 
+    protected $appends = [
+    'model_name',
+    'item_description',
+];
+
     /**
      * Get the user that performed the action.
      */
@@ -116,6 +121,18 @@ class AuditTrail extends Model
             return 'ID: ' . $this->model_id;
         }
 
+        // ✅ Kasus khusus: KPI tidak punya kolom nama, jadi tampilkan rentang tanggal
+    if ($this->model_type === 'App\Models\KeyPerformanceIndicator') {
+        $dari = $values['tanggal_dari'] ?? null;
+        $sampai = $values['tanggal_sampai'] ?? null;
+
+        if ($dari && $sampai) {
+            return \Carbon\Carbon::parse($dari)->format('d/m/y') . ' - ' . \Carbon\Carbon::parse($sampai)->format('d/m/y');
+        }
+
+        return 'ID: ' . $this->model_id;
+    }
+
         // Try to get a meaningful name from the values
         $nameFields = [
             'App\Models\Karyawan' => 'nama_karyawan',
@@ -124,6 +141,8 @@ class AuditTrail extends Model
             'App\Models\UploadFormulir' => 'nama_file',
             'App\Models\UploadDokumentasi' => 'nama_file',
             'App\Models\UploadFile' => 'nama_file', 
+            'App\Models\TrainingRecord' => 'nama_karyawan',      // ✅ baru
+        'App\Models\TrainingAttendance' => 'topik',          // ✅ baru
         ];
 
         $field = $nameFields[$this->model_type] ?? null;

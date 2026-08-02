@@ -9,17 +9,18 @@ const props = defineProps({
     records: Object,
     filters: Object,
     departments: Array,
+    trainingPrograms: { type: Array, default: () => [] },
     userRole: String
 });
 const canCreate = computed(() => true); // Semua role bisa create & read
 
 const canUpdate = computed(() => {
-    const roles = ['HRD Training Batam', 'HRD Manajer Jakarta', 'HRD Asisten Manajer Jakarta', 'HRD Personalia Batam', 'HRD Payroll Batam'];
+    const roles = ['HRD Training Batam','HRD Asisten Manajer Jakarta',];
     return roles.includes(props.userRole);
 });
 
 const canDelete = computed(() => {
-    const roles = ['HRD Training Batam', 'HRD Manajer Jakarta', 'HRD Personalia Batam'];
+    const roles = ['HRD Training Batam',];
     return roles.includes(props.userRole);
 });
 const showModal = ref(false);
@@ -34,6 +35,43 @@ const detailPerPage = 10;
 const showKaryawanDropdown = ref(false);
 const karyawanSearchResults = ref([]);
 const karyawanInputRef = ref(null);
+// ✅ TAMBAHAN: Autocomplete untuk Description (dari training_program)
+const showDescriptionDropdown = ref(false);
+const descriptionSearchResults = ref([]);
+
+const mapTypeToRemarks = (type) => {
+    return type === 'EKSTERNAL' ? 'Eksternal' : 'Internal';
+};
+
+const searchDescription = (keyword) => {
+    if (!keyword) {
+        descriptionSearchResults.value = props.trainingPrograms.slice(0, 10);
+        showDescriptionDropdown.value = true;
+        return;
+    }
+    descriptionSearchResults.value = props.trainingPrograms.filter((program) =>
+        program.training_title.toLowerCase().includes(keyword.toLowerCase()),
+    );
+    showDescriptionDropdown.value = true;
+};
+
+const selectDescription = (program) => {
+    trainingDetailForm.value.description = program.training_title;
+    trainingDetailForm.value.no_training = String(program.row_number); // ✅ FIX: paksa jadi string
+    trainingDetailForm.value.program_id = program.id; // ✅ tambah ini — id asli training_program
+    trainingDetailForm.value.tanggal = program.training_date
+        ? new Date(program.training_date).toISOString().split('T')[0]
+        : '';
+    trainingDetailForm.value.remarks = mapTypeToRemarks(program.type);
+    trainingDetailForm.value.instructure = program.instruktur || ''; // ✅ TAMBAHAN: auto-fill instructure
+    showDescriptionDropdown.value = false;
+};
+
+const closeDescriptionDropdown = () => {
+    setTimeout(() => {
+        showDescriptionDropdown.value = false;
+    }, 200);
+};
 
 const form = useForm({
     kelompok: 'PT. Pipa Mas Putih',
@@ -104,6 +142,7 @@ const openModal = () => {
         description: '',
         instructure: '',
         remarks: 'Internal',
+        program_id: null, // ✅ tambah ini
     };
 
     showModal.value = true;
@@ -124,6 +163,7 @@ const openEditModal = (item) => {
         description: '',
         instructure: '',
         remarks: 'Internal',
+        program_id: null, // ✅ tambah ini
     };
     showModal.value = true;
 };
@@ -137,6 +177,7 @@ const closeModal = () => {
         description: '',
         instructure: '',
         remarks: 'Internal',
+        program_id: null, // ✅ tambah ini
     };
 };
 
@@ -286,6 +327,7 @@ const addTrainingDetail = () => {
             description: '',
             instructure: '',
             remarks: 'Internal',
+            program_id: null, // ✅ tambah ini
         };
     }
 };
@@ -736,19 +778,40 @@ const cancelEditDetail = () => {
                                         class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
                                     <p class="text-gray-500 text-xs mt-1">Bisa tahun berapapun</p>
                                 </div>
-                                <div>
-                                <label class="block text-sm font-medium text-gray-700 mb-1">Description</label>
-                                <textarea 
-                                v-model="trainingDetailForm.description"
-                                rows="4"
-                                class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none">
-                                </textarea>
-                                </div>
-                                <div>
-                                    <label class="block text-sm font-medium text-gray-700 mb-1">Instructure</label>
-                                    <input v-model="trainingDetailForm.instructure" type="text"
-                                        class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
-                                </div>
+                                <div class="relative">
+    <label class="block text-sm font-medium text-gray-700 mb-1">Description</label>
+    <textarea 
+        v-model="trainingDetailForm.description"
+        @input="searchDescription(trainingDetailForm.description)"
+        @focus="searchDescription(trainingDetailForm.description)"
+        @blur="closeDescriptionDropdown"
+        rows="4"
+        class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none">
+    </textarea>
+
+    <!-- Dropdown daftar judul dari Training Program -->
+    <div
+        v-if="showDescriptionDropdown && descriptionSearchResults.length > 0"
+        class="absolute z-10 w-full mt-1 bg-white border border-gray-300 rounded-lg shadow-lg max-h-60 overflow-y-auto"
+    >
+        <div
+            v-for="program in descriptionSearchResults"
+            :key="program.id"
+            @mousedown="selectDescription(program)"
+            class="px-4 py-2 hover:bg-gray-100 cursor-pointer text-sm"
+        >
+            {{ program.training_title }}
+        </div>
+    </div>
+</div>
+    <div>
+    <label class="block text-sm font-medium text-gray-700 mb-1">Instructure</label>
+    <input
+        v-model="trainingDetailForm.instructure"
+        type="text"
+        placeholder="Otomatis terisi dari Training Program"
+        class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+</div>
                                 <div>
                                     <label class="block text-sm font-medium text-gray-700 mb-1">Remarks</label>
                                     <select v-model="trainingDetailForm.remarks"

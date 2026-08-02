@@ -15,39 +15,42 @@ class TrainingProgramController extends Controller
     public function index(Request $request)
     {
         // ✅ Ambil SEMUA data untuk kalkulasi row number (diurutkan per tahun & tanggal)
-    $allData = TrainingProgram::orderBy('id', 'asc')
-        ->orderBy('training_title', 'asc')
-        ->get();
+       $allData = TrainingProgram::orderBy('id', 'asc')
+    ->orderBy('training_title', 'asc')
+    ->get();
 
-    // ✅ Hitung row number per tahun
-    $rowNumberMap = [];
-    $yearCounts = [];
+        // ✅ Hitung row number per tahun
+        $rowNumberMap = [];
+        $yearCounts = [];
 
         foreach ($allData as $item) {
-        $year = date('Y', strtotime($item->training_date));
-        $yearCounts[$year] = ($yearCounts[$year] ?? 0) + 1;
-        
-        $rowNumberMap[$item->id] = [
-            'row_number' => $yearCounts[$year],
-            'year' => $year
-        ];
-    }
+            $year = date('Y', strtotime($item->training_date));
+            $yearCounts[$year] = ($yearCounts[$year] ?? 0) + 1;
+
+            $rowNumberMap[$item->id] = [
+                'row_number' => $yearCounts[$year],
+                'year' => $year
+            ];
+        }
 
         // Apply filters
         $query = TrainingProgram::query();
 
         if ($request->search) {
-        $query->where('training_title', 'like', '%' . $request->search . '%');
-    }
-    if ($request->department && $request->department !== 'all') {
-        $query->where('department', $request->department);
-    }
-    if ($request->location && $request->location !== 'all') {
-        $query->where('location', $request->location);
-    }
-    if ($request->year && $request->year !== 'all') {
-        $query->whereYear('training_date', $request->year);
-    }
+            $query->where('training_title', 'like', '%' . $request->search . '%');
+        }
+        if ($request->department && $request->department !== 'all') {
+            $query->where('department', $request->department);
+        }
+        if ($request->location && $request->location !== 'all') {
+            $query->where('location', $request->location);
+        }
+        if ($request->year && $request->year !== 'all') {
+            $query->whereYear('training_date', $request->year);
+        }
+        if ($request->month && $request->month !== 'all') {
+            $query->whereMonth('training_date', $request->month);
+        }
 
         // Debug logging
         Log::info('Training Program Index', [
@@ -55,19 +58,22 @@ class TrainingProgramController extends Controller
             'department' => $request->department,
             'year' => $request->year,
         ]);
+        
+       if ($request->sort === 'terbaru') {
+    $query->orderBy('training_date', 'desc')->orderBy('training_title', 'asc');
+} else {
+    // Default: urutan sesuai kapan program ditambahkan
+    $query->orderBy('id', 'asc')->orderBy('training_title', 'asc');
+}
 
-        $programs = $query->orderBy('id', 'asc')
-        ->orderBy('training_title', 'asc')
-        ->paginate($request->per_page ?? 10)
-        ->withQueryString();
-
-    // ✅ Append row_number ke setiap item yang dipaginate
-    $programs->getCollection()->transform(function ($program) use ($rowNumberMap) {
-        if (isset($rowNumberMap[$program->id])) {
-            $program->row_number = $rowNumberMap[$program->id]['row_number'];
-        }
-        return $program;
-    });
+$programs = $query->paginate($request->per_page ?? 10)->withQueryString();
+        // ✅ Append row_number ke setiap item yang dipaginate
+        $programs->getCollection()->transform(function ($program) use ($rowNumberMap) {
+            if (isset($rowNumberMap[$program->id])) {
+                $program->row_number = $rowNumberMap[$program->id]['row_number'];
+            }
+            return $program;
+        });
         // Get unique departments for filter
         $departments = [
             "Plant",
@@ -87,9 +93,15 @@ class TrainingProgramController extends Controller
         ];
 
         $locations = [
-    "PJH",
-    "PBM"
-];
+            "PJH",
+            "PBM"
+        ];
+
+        $months = [
+    1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April',
+    5 => 'Mei', 6 => 'Juni', 7 => 'Juli', 8 => 'Agustus',
+    9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember',
+    ];
 
         // Get available years from training dates
         $years = TrainingProgram::selectRaw('YEAR(training_date) as year')
@@ -104,19 +116,22 @@ class TrainingProgramController extends Controller
         }
 
         return Inertia::render('TrainingProgram', [
-            'programs' => $programs,
-            'departments' => $departments,
-            'years' => $years,
-            'locations' => $locations,
-            'filters' => [
-                'search' => $request->search ?? '',
-                'department' => $request->department ?? 'all',
-                'location' => $request->location ?? 'all',
-                'year' => $request->year ?? 'all',
-                'per_page' => $request->per_page ?? 10,
-            ],
-            'userRole' => auth()->user()->role,
-        ]);
+    'programs' => $programs,
+    'departments' => $departments,
+    'years' => $years,
+    'months' => $months,
+    'locations' => $locations,
+    'filters' => [
+        'search' => $request->search ?? '',
+        'department' => $request->department ?? 'all',
+        'location' => $request->location ?? 'all',
+        'year' => $request->year ?? 'all',
+        'month' => $request->month ?? 'all',
+        'sort' => $request->sort ?? 'default',
+        'per_page' => $request->per_page ?? 10,
+    ],
+    'userRole' => auth()->user()->role,
+]);
     }
 
     public function store(Request $request)
@@ -197,13 +212,17 @@ class TrainingProgramController extends Controller
         }
 
         if ($request->location && $request->location !== 'all') {
-    $query->where('location', $request->location);
-    }
+            $query->where('location', $request->location);
+        }
 
         // Filter by year for export
         if ($request->year && $request->year !== 'all') {
             $query->whereYear('training_date', $request->year);
         }
+
+        if ($request->month && $request->month !== 'all') {
+    $query->whereMonth('training_date', $request->month);
+    }
 
         // Debug logging
         Log::info('Training Program Export PDF', [
@@ -216,12 +235,12 @@ class TrainingProgramController extends Controller
         $programs = $query->orderBy('id')->orderBy('training_title')->get();
 
         // ✅ Tambahkan row number per tahun untuk export
-$yearCounts = [];
-$programs->each(function ($program) use (&$yearCounts) {
-    $year = date('Y', strtotime($program->training_date));
-    $yearCounts[$year] = ($yearCounts[$year] ?? 0) + 1;
-    $program->row_number = $yearCounts[$year];
-});
+        $yearCounts = [];
+        $programs->each(function ($program) use (&$yearCounts) {
+            $year = date('Y', strtotime($program->training_date));
+            $yearCounts[$year] = ($yearCounts[$year] ?? 0) + 1;
+            $program->row_number = $yearCounts[$year];
+        });
 
         // Get year from training dates or use current year
         $year = $request->year && $request->year !== 'all'
@@ -259,8 +278,8 @@ $programs->each(function ($program) use (&$yearCounts) {
         }
 
         if ($request->location && $request->location !== 'all') {
-    $query->where('location', $request->location);
-}
+            $query->where('location', $request->location);
+        }
 
         // Filter by year for export
         if ($request->year && $request->year !== 'all') {
@@ -278,12 +297,12 @@ $programs->each(function ($program) use (&$yearCounts) {
         $programs = $query->orderBy('id')->orderBy('training_title')->get();
 
         // ✅ Tambahkan row number per tahun untuk export
-$yearCounts = [];
-$programs->each(function ($program) use (&$yearCounts) {
-    $year = date('Y', strtotime($program->training_date));
-    $yearCounts[$year] = ($yearCounts[$year] ?? 0) + 1;
-    $program->row_number = $yearCounts[$year];
-});
+        $yearCounts = [];
+        $programs->each(function ($program) use (&$yearCounts) {
+            $year = date('Y', strtotime($program->training_date));
+            $yearCounts[$year] = ($yearCounts[$year] ?? 0) + 1;
+            $program->row_number = $yearCounts[$year];
+        });
 
         // Get year from training dates or use current year
         $year = $request->year && $request->year !== 'all'

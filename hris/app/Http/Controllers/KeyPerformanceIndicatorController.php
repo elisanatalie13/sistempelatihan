@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\KeyPerformanceIndicator;
+use App\Models\TrainingProgram; // ✅ TAMBAHAN — taruh di sini juga
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use PDF;
@@ -50,6 +51,69 @@ class KeyPerformanceIndicatorController extends Controller
         ]);
     }
 
+    // ✅ TARUH KEDUA METHOD BARU DI SINI — persis di antara index() dan store()
+
+    /**
+     * Hitung plan & aktual dari training_program dalam rentang tanggal,
+     * plus kumpulkan id training_program yang berkontribusi (untuk relasi pivot)
+     */
+    private function calculatePlanAktual($tanggalDari, $tanggalSampai)
+    {
+        $programs = TrainingProgram::all();
+        $plan = 0;
+        $aktual = 0;
+        $programIds = [];
+        $slots = [
+            ['date' => 'training_date', 'status' => 'training_status'],
+            ['date' => 'training_date_2', 'status' => 'training_status_2'],
+            ['date' => 'training_date_3', 'status' => 'training_status_3'],
+            ['date' => 'training_date_4', 'status' => 'training_status_4'],
+            ['date' => 'training_date_5', 'status' => 'training_status_5'],
+        ];
+        foreach ($programs as $program) {
+            foreach ($slots as $slot) {
+                $date = $program->{$slot['date']};
+                $status = $program->{$slot['status']};
+                if (!$date) {
+                    continue;
+                }
+                $dateOnly = date('Y-m-d', strtotime($date));
+                if ($dateOnly >= $tanggalDari && $dateOnly <= $tanggalSampai) {
+                    if ($status === 'P') {
+                        $plan++;
+                        $programIds[] = $program->id;
+                    } elseif ($status === 'A') {
+                        $aktual++;
+                        $programIds[] = $program->id;
+                    }
+                    // status 'R' sengaja diabaikan
+                }
+            }
+        }
+        return [
+            'plan' => $plan,
+            'aktual' => $aktual,
+            'program_ids' => array_unique($programIds),
+        ];
+    }
+
+    /**
+     * Endpoint dipanggil dari frontend untuk auto-fill Aktual & Plan
+     */
+    public function calculate(Request $request)
+    {
+        $validated = $request->validate([
+            'tanggal_dari' => 'required|date',
+            'tanggal_sampai' => 'required|date',
+        ]);
+        $result = $this->calculatePlanAktual($validated['tanggal_dari'], $validated['tanggal_sampai']);
+        return response()->json([
+            'plan' => $result['plan'],
+            'aktual' => $result['aktual'],
+        ]);
+    }
+
+    // ✅ SAMPAI SINI — method baru berhenti, lanjut method lama di bawah
     public function store(Request $request)
     {
         $validated = $request->validate([
@@ -60,9 +124,13 @@ class KeyPerformanceIndicatorController extends Controller
             'hasil' => 'required|string',
         ]);
 
-        KeyPerformanceIndicator::create($validated);
+        $indicator = KeyPerformanceIndicator::create($validated);
 
-        return back()->with('success', 'Key Performance Indicator berhasil ditambahkan');
+// ✅ TAMBAHAN: sync relasi ke training_program yang berkontribusi
+$result = $this->calculatePlanAktual($validated['tanggal_dari'], $validated['tanggal_sampai']);
+$indicator->trainingPrograms()->sync($result['program_ids']);
+
+return back()->with('success', 'Key Performance Indicator berhasil ditambahkan');
     }
 
     public function update(Request $request, KeyPerformanceIndicator $keyPerformanceIndicator)
@@ -76,6 +144,10 @@ class KeyPerformanceIndicatorController extends Controller
         ]);
 
         $keyPerformanceIndicator->update($validated);
+
+        // ✅ TAMBAHAN: sync ulang
+    $result = $this->calculatePlanAktual($validated['tanggal_dari'], $validated['tanggal_sampai']);
+    $keyPerformanceIndicator->trainingPrograms()->sync($result['program_ids']);
 
         return back()->with('success', 'Key Performance Indicator berhasil diperbarui');
     }

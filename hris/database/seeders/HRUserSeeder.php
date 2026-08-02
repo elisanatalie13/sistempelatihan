@@ -13,14 +13,11 @@ class HRUserSeeder extends Seeder
         // Role CRUD
         $crudRoles = [
             'HRD Training Batam',
-            'HRD Manajer Jakarta',
-            'HRD Payroll Batam'
         ];
 
         // Role CRU
         $cruRoles = [
-            'HRD Personalia Batam',
-            'HRD Asisten Manajer Jakarta'
+            'HRD Asisten Manajer Jakarta',
         ];
 
         // Role CR
