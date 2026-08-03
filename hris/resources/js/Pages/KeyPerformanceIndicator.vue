@@ -49,9 +49,11 @@ const searchForm = useForm({
 
 // Watcher untuk menghitung hasil otomatis
 watch([() => form.aktual, () => form.plan], ([aktual, plan]) => {
-    if (aktual && plan && plan !== 0) {
+    if (aktual && plan && parseInt(plan) !== 0) {
         const hasil = (parseInt(aktual) / parseInt(plan)) * 100;
         form.hasil = hasil.toFixed(2);
+    } else {
+        form.hasil = ''; // ✅ Reset hasil supaya tidak menyimpan nilai basi
     }
 });
 
@@ -100,6 +102,17 @@ const closeModal = () => {
 };
 
 const submit = () => {
+    // ✅ Validasi client-side dulu sebelum kirim ke server
+    if (!form.tanggal_dari || !form.tanggal_sampai || !form.aktual || !form.plan || !form.hasil) {
+        alert('Data tidak valid. Mohon lengkapi semua isian.');
+        return;
+    }
+
+    if (parseInt(form.plan) === 0) {
+        alert('Data tidak valid. Nilai Plan tidak boleh 0.');
+        return;
+    }
+
     if (isEditing.value) {
         form.post(route('key-performance-indicator.update', editingId.value), {
             onSuccess: () => closeModal()

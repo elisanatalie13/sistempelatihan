@@ -96,20 +96,30 @@ class TrainingRecordController extends Controller
         ]);
 
         $validated = $request->validate([
-            'kelompok' => 'required|string',
-            'nama_karyawan' => 'required|string',
-            'id_no' => 'required|string',
-            'position' => 'required|string',
-            'department' => 'required|string',
-            'training_details' => 'nullable|array',
-            'training_details.*.no_training' => 'nullable', // ✅ FIX
-            'training_details.*.tanggal' => 'nullable|string',
-            'training_details.*.description' => 'nullable|string',
-            'training_details.*.instructure' => 'nullable|string',
-            'training_details.*.remarks' => 'nullable|string',
-            'training_details.*.program_id' => 'nullable|integer', // ✅ baru
-        ]);
-
+    'kelompok' => 'required|string',
+    'nama_karyawan' => 'required|string',
+    'id_no' => 'required|string',
+    'position' => 'required|string',
+    'department' => 'required|string',
+    'training_details' => 'required|array|min:1', // ✅ minimal 1 training detail
+    'training_details.*.no_training' => 'required|string',   // ✅ wajib diisi
+    'training_details.*.tanggal' => 'required|date',          // ✅ wajib diisi & harus tanggal valid
+    'training_details.*.description' => 'required|string',    // ✅ wajib diisi
+    'training_details.*.instructure' => 'required|string',    // ✅ wajib diisi
+    'training_details.*.remarks' => 'nullable|string',
+    'training_details.*.program_id' => 'nullable|integer',
+], [
+    'nama_karyawan.required' => 'Data tidak valid. Nama karyawan wajib diisi.',
+    'id_no.required' => 'Data tidak valid. ID NO wajib diisi.',
+    'position.required' => 'Data tidak valid. Position wajib diisi.',
+    'department.required' => 'Data tidak valid. Department wajib diisi.',
+    'training_details.required' => 'Data tidak valid. Minimal 1 training detail wajib ditambahkan.',
+    'training_details.min' => 'Data tidak valid. Minimal 1 training detail wajib ditambahkan.',
+    'training_details.*.no_training.required' => 'Data tidak valid. No Training wajib diisi.',
+    'training_details.*.tanggal.required' => 'Data tidak valid. Tanggal wajib diisi.',
+    'training_details.*.description.required' => 'Data tidak valid. Description wajib diisi.',
+    'training_details.*.instructure.required' => 'Data tidak valid. Instructure wajib diisi.',
+]);
          // ✅ TAMBAHAN: Cari karyawan berdasarkan id_no, lalu isi karyawan_id otomatis
     $karyawan = Karyawan::where('nik', $validated['id_no'])->first();
     $validated['karyawan_id'] = $karyawan?->id;
@@ -136,19 +146,30 @@ $record->trainingPrograms()->sync($programIds);
     public function update(Request $request, TrainingRecord $trainingRecord)
     {
         $validated = $request->validate([
-            'kelompok' => 'required|string',
-            'nama_karyawan' => 'required|string',
-            'id_no' => 'required|string',
-            'position' => 'required|string',
-            'department' => 'required|string',
-            'training_details' => 'nullable|array',
-            'training_details.*.no_training' => 'nullable', // ✅ FIX
-            'training_details.*.tanggal' => 'nullable|string',
-            'training_details.*.description' => 'nullable|string',
-            'training_details.*.instructure' => 'nullable|string',
-            'training_details.*.remarks' => 'nullable|string',
-            'training_details.*.program_id' => 'nullable|integer', // ✅ baru
-        ]);
+    'kelompok' => 'required|string',
+    'nama_karyawan' => 'required|string',
+    'id_no' => 'required|string',
+    'position' => 'required|string',
+    'department' => 'required|string',
+    'training_details' => 'required|array|min:1', // ✅ minimal 1 training detail
+    'training_details.*.no_training' => 'required|string',   // ✅ wajib diisi
+    'training_details.*.tanggal' => 'required|date',          // ✅ wajib diisi & harus tanggal valid
+    'training_details.*.description' => 'required|string',    // ✅ wajib diisi
+    'training_details.*.instructure' => 'required|string',    // ✅ wajib diisi
+    'training_details.*.remarks' => 'nullable|string',
+    'training_details.*.program_id' => 'nullable|integer',
+], [
+    'nama_karyawan.required' => 'Data tidak valid. Nama karyawan wajib diisi.',
+    'id_no.required' => 'Data tidak valid. ID NO wajib diisi.',
+    'position.required' => 'Data tidak valid. Position wajib diisi.',
+    'department.required' => 'Data tidak valid. Department wajib diisi.',
+    'training_details.required' => 'Data tidak valid. Minimal 1 training detail wajib ditambahkan.',
+    'training_details.min' => 'Data tidak valid. Minimal 1 training detail wajib ditambahkan.',
+    'training_details.*.no_training.required' => 'Data tidak valid. No Training wajib diisi.',
+    'training_details.*.tanggal.required' => 'Data tidak valid. Tanggal wajib diisi.',
+    'training_details.*.description.required' => 'Data tidak valid. Description wajib diisi.',
+    'training_details.*.instructure.required' => 'Data tidak valid. Instructure wajib diisi.',
+]);
 
         // ✅ TAMBAHAN: Cari ulang karyawan_id berdasarkan id_no terbaru
     $karyawan = Karyawan::where('nik', $validated['id_no'])->first();

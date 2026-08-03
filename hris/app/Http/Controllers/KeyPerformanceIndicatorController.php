@@ -117,13 +117,21 @@ class KeyPerformanceIndicatorController extends Controller
     // ✅ SAMPAI SINI — method baru berhenti, lanjut method lama di bawah
     public function store(Request $request)
     {
-        $validated = $request->validate([
-            'tanggal_dari' => 'required|date',
-            'tanggal_sampai' => 'required|date',
-            'aktual' => 'required|integer',
-            'plan' => 'required|integer',
-            'hasil' => 'required|string',
-        ]);
+       $validated = $request->validate([
+    'tanggal_dari' => 'required|date',
+    'tanggal_sampai' => 'required|date|after_or_equal:tanggal_dari',
+    'aktual' => 'required|integer|min:0',
+    'plan' => 'required|integer|min:1', // ✅ min:1, plan tidak boleh 0
+    'hasil' => 'required|string',
+], [
+    'tanggal_dari.required' => 'Data tidak valid. Tanggal Dari wajib diisi.',
+    'tanggal_sampai.required' => 'Data tidak valid. Tanggal Sampai wajib diisi.',
+    'tanggal_sampai.after_or_equal' => 'Data tidak valid. Tanggal Sampai tidak boleh sebelum Tanggal Dari.',
+    'aktual.required' => 'Data tidak valid. Aktual wajib diisi.',
+    'plan.required' => 'Data tidak valid. Plan wajib diisi.',
+    'plan.min' => 'Data tidak valid. Plan tidak boleh 0 (menyebabkan pembagian tidak valid).',
+    'hasil.required' => 'Data tidak valid. Hasil wajib dihitung terlebih dahulu.',
+]);
 
         $indicator = KeyPerformanceIndicator::create($validated);
 
@@ -137,12 +145,20 @@ return back()->with('success', 'Key Performance Indicator berhasil ditambahkan')
     public function update(Request $request, KeyPerformanceIndicator $keyPerformanceIndicator)
     {
         $validated = $request->validate([
-            'tanggal_dari' => 'required|date',
-            'tanggal_sampai' => 'required|date',
-            'aktual' => 'required|integer',
-            'plan' => 'required|integer',
-            'hasil' => 'required|string',
-        ]);
+    'tanggal_dari' => 'required|date',
+    'tanggal_sampai' => 'required|date|after_or_equal:tanggal_dari',
+    'aktual' => 'required|integer|min:0',
+    'plan' => 'required|integer|min:1', // ✅ min:1, plan tidak boleh 0
+    'hasil' => 'required|string',
+], [
+    'tanggal_dari.required' => 'Data tidak valid. Tanggal Dari wajib diisi.',
+    'tanggal_sampai.required' => 'Data tidak valid. Tanggal Sampai wajib diisi.',
+    'tanggal_sampai.after_or_equal' => 'Data tidak valid. Tanggal Sampai tidak boleh sebelum Tanggal Dari.',
+    'aktual.required' => 'Data tidak valid. Aktual wajib diisi.',
+    'plan.required' => 'Data tidak valid. Plan wajib diisi.',
+    'plan.min' => 'Data tidak valid. Plan tidak boleh 0 (menyebabkan pembagian tidak valid).',
+    'hasil.required' => 'Data tidak valid. Hasil wajib dihitung terlebih dahulu.',
+]);
 
         $keyPerformanceIndicator->update($validated);
 

@@ -320,8 +320,9 @@ const closeDetailModal = () => {
 const submit = () => {
     form.participants = selectedParticipants.value;
 
-    // Validasi manual
+    // Validasi manual — ✅ tambahkan form.kelompok
     if (
+        !form.kelompok ||
         !form.topik ||
         !form.tanggal ||
         !form.tempat ||

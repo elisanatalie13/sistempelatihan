@@ -107,125 +107,157 @@ class TrainingEvaluationController extends Controller
 
 
     public function store(Request $request)
-    {
-        // dd($request->all());
-        $validated = $request->validate([
-            'training_program_id' => 'nullable|exists:training_program,id', // ✅ TAMBAHAN
-            'judul_pelatihan' => 'required|string',
-            'nama_penilai' => 'required|string',
-            'penilai_nik' => 'nullable|string',
-            'penilai_karyawan_id' => 'nullable|exists:karyawan,id', // ✅ TAMBAHAN
-            'departemen' => 'required|string',
-            'jabatan' => 'required|string',
-            'before_training' => 'nullable|array',
-            'after_training' => 'nullable|array',
-            'komentar' => 'nullable|string',
-            'training_ulang' => 'required|string',
-            'nama_peserta' => 'nullable|string',
-            'peserta_karyawan_id' => 'nullable|exists:karyawan,id', // ✅ TAMBAHAN
-            'peserta_nik' => 'nullable|string',
-            'departemen_peserta' => 'nullable|string',
-            'seksi_peserta' => 'nullable|string',
-            'jabatan_peserta' => 'nullable|string',
-            'tanggal' => 'required|date',
-        ]);
+{
+    $validated = $request->validate([
+        'training_program_id' => 'nullable|exists:training_program,id',
+        'judul_pelatihan' => 'required|string',
+        'nama_penilai' => 'required|string',
+        'penilai_nik' => 'nullable|string',
+        'penilai_karyawan_id' => 'nullable|exists:karyawan,id',
+        'departemen' => 'required|string',
+        'jabatan' => 'required|string',
+        'before_training' => 'required|array',
+        'after_training' => 'required|array',
+        'komentar' => 'nullable|string',
+        'training_ulang' => 'required|string',
+        'nama_peserta' => 'required|string',
+        'peserta_karyawan_id' => 'required|exists:karyawan,id',
+        'peserta_nik' => 'nullable|string',
+        'departemen_peserta' => 'nullable|string',
+        'seksi_peserta' => 'nullable|string',
+        'jabatan_peserta' => 'nullable|string',
+        'tanggal' => 'required|date',
+    ], [
+        'nama_peserta.required' => 'Data tidak valid. Peserta wajib dipilih.',
+        'peserta_karyawan_id.required' => 'Data tidak valid. Silakan pilih peserta dari daftar.',
+        'tanggal.required' => 'Data tidak valid. Tanggal evaluasi wajib diisi.',
+    ]);
 
+    // ✅ Validasi manual: hanya cek 5 nilai input pertama (bukan baris rata-rata/konversi)
+    for ($i = 0; $i < 5; $i++) {
+        $beforeNilai = $validated['before_training'][$i]['nilai'] ?? null;
+        $afterNilai = $validated['after_training'][$i]['nilai'] ?? null;
 
-        // Hitung dan update nilai rata-rata dan konversi sebelum simpan
-        $beforeTraining = $validated['before_training'] ?? [];
-        $afterTraining = $validated['after_training'] ?? [];
-
-        // Hitung rata-rata before
-        $beforeValues = array_slice($beforeTraining, 0, 5);
-        $beforeSum = array_sum(array_column($beforeValues, 'nilai'));
-        $beforeCount = count(array_filter($beforeValues, fn($v) => $v['nilai'] > 0));
-        $beforeAverage = $beforeCount > 0 ? round($beforeSum / $beforeCount, 2) : 0;
-        $beforeConversion = $this->calculateConversion($beforeAverage);
-
-        // Hitung rata-rata after
-        $afterValues = array_slice($afterTraining, 0, 5);
-        $afterSum = array_sum(array_column($afterValues, 'nilai'));
-        $afterCount = count(array_filter($afterValues, fn($v) => $v['nilai'] > 0));
-        $afterAverage = $afterCount > 0 ? round($afterSum / $afterCount, 2) : 0;
-        $afterConversion = $this->calculateConversion($afterAverage);
-
-        // Update array dengan nilai rata-rata dan konversi
-        if (count($beforeTraining) >= 7) {
-            $beforeTraining[5]['nilai'] = $beforeAverage;
-            $beforeTraining[6]['nilai'] = $beforeConversion;
+        if ($beforeNilai === null || $beforeNilai === '' || !is_numeric($beforeNilai)) {
+            return back()->withErrors(['before_training' => 'Data tidak valid. Semua nilai sebelum pelatihan wajib diisi dengan angka.'])->withInput();
         }
-
-        if (count($afterTraining) >= 7) {
-            $afterTraining[5]['nilai'] = $afterAverage;
-            $afterTraining[6]['nilai'] = $afterConversion;
+        if ($afterNilai === null || $afterNilai === '' || !is_numeric($afterNilai)) {
+            return back()->withErrors(['after_training' => 'Data tidak valid. Semua nilai hasil pelatihan wajib diisi dengan angka.'])->withInput();
         }
-
-        $validated['before_training'] = $beforeTraining;
-        $validated['after_training'] = $afterTraining;
-
-        TrainingEvaluation::create($validated);
-
-        return back()->with('success', 'Training Evaluation berhasil ditambahkan');
     }
+
+    // Hitung dan update nilai rata-rata dan konversi sebelum simpan
+    $beforeTraining = $validated['before_training'] ?? [];
+    $afterTraining = $validated['after_training'] ?? [];
+
+    // Hitung rata-rata before
+    $beforeValues = array_slice($beforeTraining, 0, 5);
+    $beforeSum = array_sum(array_column($beforeValues, 'nilai'));
+    $beforeCount = count(array_filter($beforeValues, fn($v) => $v['nilai'] > 0));
+    $beforeAverage = $beforeCount > 0 ? round($beforeSum / $beforeCount, 2) : 0;
+    $beforeConversion = $this->calculateConversion($beforeAverage);
+
+    // Hitung rata-rata after
+    $afterValues = array_slice($afterTraining, 0, 5);
+    $afterSum = array_sum(array_column($afterValues, 'nilai'));
+    $afterCount = count(array_filter($afterValues, fn($v) => $v['nilai'] > 0));
+    $afterAverage = $afterCount > 0 ? round($afterSum / $afterCount, 2) : 0;
+    $afterConversion = $this->calculateConversion($afterAverage);
+
+    // Update array dengan nilai rata-rata dan konversi
+    if (count($beforeTraining) >= 7) {
+        $beforeTraining[5]['nilai'] = $beforeAverage;
+        $beforeTraining[6]['nilai'] = $beforeConversion;
+    }
+
+    if (count($afterTraining) >= 7) {
+        $afterTraining[5]['nilai'] = $afterAverage;
+        $afterTraining[6]['nilai'] = $afterConversion;
+    }
+
+    $validated['before_training'] = $beforeTraining;
+    $validated['after_training'] = $afterTraining;
+
+    TrainingEvaluation::create($validated);
+
+    return back()->with('success', 'Training Evaluation berhasil ditambahkan');
+}
 
     public function update(Request $request, TrainingEvaluation $trainingEvaluation)
-    {
-        $validated = $request->validate([
-            'training_program_id' => 'nullable|exists:training_program,id', // ✅ TAMBAHAN
-            'judul_pelatihan' => 'required|string',
-            'nama_penilai' => 'required|string',
-            'penilai_nik' => 'nullable|string',
-            'departemen' => 'required|string',
-            'jabatan' => 'required|string',
-            'tanggal' => 'required|date', // ✅ TAMBAHKAN VALIDASI TANGGAL
-            'before_training' => 'nullable|array',
-            'after_training' => 'nullable|array',
-            'komentar' => 'nullable|string',
-            'training_ulang' => 'required|string',
-            'nama_peserta' => 'nullable|string',
-            'peserta_nik' => 'nullable|string',
-            'departemen_peserta' => 'nullable|string',
-            'seksi_peserta' => 'nullable|string',
-            'jabatan_peserta' => 'nullable|string',
-        ]);
+{
+    $validated = $request->validate([
+        'training_program_id' => 'nullable|exists:training_program,id',
+        'judul_pelatihan' => 'required|string',
+        'nama_penilai' => 'required|string',
+        'penilai_nik' => 'nullable|string',
+        'departemen' => 'required|string',
+        'jabatan' => 'required|string',
+        'tanggal' => 'required|date',
+        'before_training' => 'required|array',
+        'after_training' => 'required|array',
+        'komentar' => 'nullable|string',
+        'training_ulang' => 'required|string',
+        'nama_peserta' => 'required|string',
+        'peserta_karyawan_id' => 'required|exists:karyawan,id',
+        'peserta_nik' => 'nullable|string',
+        'departemen_peserta' => 'nullable|string',
+        'seksi_peserta' => 'nullable|string',
+        'jabatan_peserta' => 'nullable|string',
+    ], [
+        'nama_peserta.required' => 'Data tidak valid. Peserta wajib dipilih.',
+        'peserta_karyawan_id.required' => 'Data tidak valid. Silakan pilih peserta dari daftar.',
+        'tanggal.required' => 'Data tidak valid. Tanggal evaluasi wajib diisi.',
+    ]);
 
-        // Hitung dan update nilai rata-rata dan konversi sebelum update
-        $beforeTraining = $validated['before_training'] ?? [];
-        $afterTraining = $validated['after_training'] ?? [];
+    // ✅ Validasi manual: hanya cek 5 nilai input pertama (bukan baris rata-rata/konversi)
+    for ($i = 0; $i < 5; $i++) {
+        $beforeNilai = $validated['before_training'][$i]['nilai'] ?? null;
+        $afterNilai = $validated['after_training'][$i]['nilai'] ?? null;
 
-        // Hitung rata-rata before
-        $beforeValues = array_slice($beforeTraining, 0, 5);
-        $beforeSum = array_sum(array_column($beforeValues, 'nilai'));
-        $beforeCount = count(array_filter($beforeValues, fn($v) => $v['nilai'] > 0));
-        $beforeAverage = $beforeCount > 0 ? round($beforeSum / $beforeCount, 2) : 0;
-        $beforeConversion = $this->calculateConversion($beforeAverage);
-
-        // Hitung rata-rata after
-        $afterValues = array_slice($afterTraining, 0, 5);
-        $afterSum = array_sum(array_column($afterValues, 'nilai'));
-        $afterCount = count(array_filter($afterValues, fn($v) => $v['nilai'] > 0));
-        $afterAverage = $afterCount > 0 ? round($afterSum / $afterCount, 2) : 0;
-        $afterConversion = $this->calculateConversion($afterAverage);
-
-        // Update array dengan nilai rata-rata dan konversi
-        if (count($beforeTraining) >= 7) {
-            $beforeTraining[5]['nilai'] = $beforeAverage;
-            $beforeTraining[6]['nilai'] = $beforeConversion;
+        if ($beforeNilai === null || $beforeNilai === '' || !is_numeric($beforeNilai)) {
+            return back()->withErrors(['before_training' => 'Data tidak valid. Semua nilai sebelum pelatihan wajib diisi dengan angka.'])->withInput();
         }
-
-        if (count($afterTraining) >= 7) {
-            $afterTraining[5]['nilai'] = $afterAverage;
-            $afterTraining[6]['nilai'] = $afterConversion;
+        if ($afterNilai === null || $afterNilai === '' || !is_numeric($afterNilai)) {
+            return back()->withErrors(['after_training' => 'Data tidak valid. Semua nilai hasil pelatihan wajib diisi dengan angka.'])->withInput();
         }
-
-        $validated['before_training'] = $beforeTraining;
-        $validated['after_training'] = $afterTraining;
-
-        $trainingEvaluation->update($validated); // ✅ 'tanggal' akan ikut terupdate karena sudah di $validated
-
-        return back()->with('success', 'Training Evaluation berhasil diperbarui');
     }
 
+    // Hitung dan update nilai rata-rata dan konversi sebelum update
+    $beforeTraining = $validated['before_training'] ?? [];
+    $afterTraining = $validated['after_training'] ?? [];
+
+    // Hitung rata-rata before
+    $beforeValues = array_slice($beforeTraining, 0, 5);
+    $beforeSum = array_sum(array_column($beforeValues, 'nilai'));
+    $beforeCount = count(array_filter($beforeValues, fn($v) => $v['nilai'] > 0));
+    $beforeAverage = $beforeCount > 0 ? round($beforeSum / $beforeCount, 2) : 0;
+    $beforeConversion = $this->calculateConversion($beforeAverage);
+
+    // Hitung rata-rata after
+    $afterValues = array_slice($afterTraining, 0, 5);
+    $afterSum = array_sum(array_column($afterValues, 'nilai'));
+    $afterCount = count(array_filter($afterValues, fn($v) => $v['nilai'] > 0));
+    $afterAverage = $afterCount > 0 ? round($afterSum / $afterCount, 2) : 0;
+    $afterConversion = $this->calculateConversion($afterAverage);
+
+    // Update array dengan nilai rata-rata dan konversi
+    if (count($beforeTraining) >= 7) {
+        $beforeTraining[5]['nilai'] = $beforeAverage;
+        $beforeTraining[6]['nilai'] = $beforeConversion;
+    }
+
+    if (count($afterTraining) >= 7) {
+        $afterTraining[5]['nilai'] = $afterAverage;
+        $afterTraining[6]['nilai'] = $afterConversion;
+    }
+
+    $validated['before_training'] = $beforeTraining;
+    $validated['after_training'] = $afterTraining;
+
+    $trainingEvaluation->update($validated);
+
+    return back()->with('success', 'Training Evaluation berhasil diperbarui');
+}
     public function destroy(TrainingEvaluation $trainingEvaluation)
     {
         $trainingEvaluation->delete();

@@ -318,7 +318,6 @@ const addTrainingDetail = () => {
     if (trainingDetailForm.value.no_training && trainingDetailForm.value.tanggal && trainingDetailForm.value.description && trainingDetailForm.value.instructure) {
         form.training_details.push({ 
             ...trainingDetailForm.value,
-            // ✅ TAMBAHKAN UNIQUE ID
             detail_id: 'new_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9)
         });
         trainingDetailForm.value = {
@@ -327,8 +326,10 @@ const addTrainingDetail = () => {
             description: '',
             instructure: '',
             remarks: 'Internal',
-            program_id: null, // ✅ tambah ini
+            program_id: null,
         };
+    } else {
+        alert('Data tidak valid! Lengkapi No Training, Tanggal, Description, dan Instructure sebelum menambahkan.'); // ✅ tambahan
     }
 };
 
@@ -337,6 +338,17 @@ const removeTrainingDetail = (index) => {
 };
 
 const submit = () => {
+    // ✅ Validasi client-side sebelum kirim
+    if (!form.nama_karyawan || !form.id_no || !form.position || !form.department) {
+        alert('Data tidak valid! Mohon lengkapi data karyawan terlebih dahulu.');
+        return;
+    }
+
+    if (!form.training_details || form.training_details.length === 0) {
+        alert('Data tidak valid! Minimal 1 training detail wajib ditambahkan.');
+        return;
+    }
+
     if (isEditing.value) {
         form.post(route('training-record.update', editingId.value), {
             onSuccess: () => closeModal()

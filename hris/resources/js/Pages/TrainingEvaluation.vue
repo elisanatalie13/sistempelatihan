@@ -425,6 +425,25 @@ const submit = () => {
     form.after_training[5].nilai = afterAverage.value;
     form.after_training[6].nilai = afterConversion.value;
 
+    // ✅ Validasi client-side sebelum kirim
+    if (!form.peserta_karyawan_id || !form.nama_peserta) {
+        alert('Data tidak valid. Silakan pilih peserta dari daftar.');
+        return;
+    }
+
+    if (!form.tanggal) {
+        alert('Data tidak valid. Tanggal evaluasi wajib diisi.');
+        return;
+    }
+
+    const beforeEmpty = form.before_training.slice(0, 5).some(row => row.nilai === '' || row.nilai === null);
+    const afterEmpty = form.after_training.slice(0, 5).some(row => row.nilai === '' || row.nilai === null);
+
+    if (beforeEmpty || afterEmpty) {
+        alert('Data tidak valid. Semua nilai evaluasi wajib diisi.');
+        return;
+    }
+
     if (isEditing.value) {
         form.post(route('training-evaluation.update', editingId.value), {
             onSuccess: () => closeModal()

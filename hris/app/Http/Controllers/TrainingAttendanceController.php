@@ -131,18 +131,28 @@ class TrainingAttendanceController extends Controller
     public function store(Request $request)
 {
     $validated = $request->validate([
-        'training_instruction_id' => 'nullable|exists:training_instruction,id', // ✅ TAMBAHAN
-        'kelompok' => 'required|string',
-        'tempat' => 'required|string',
-        'tanggal' => 'required|date',
-        'waktu_dari' => 'required|date_format:H:i',
-        'waktu_sampai' => 'required|date_format:H:i',
-        'topik' => 'required|string',
-        'instruktur' => 'required|string',
-        'jabatan' => 'nullable|string',
-        'remarks' => 'nullable|string',
-        'participants' => 'nullable|array',
-    ]);
+    'training_instruction_id' => 'nullable|exists:training_instruction,id',
+    'kelompok' => 'required|string',
+    'tempat' => 'required|string',
+    'tanggal' => 'required|date',
+    'waktu_dari' => 'required|date_format:H:i',
+    'waktu_sampai' => 'required|date_format:H:i',
+    'topik' => 'required|string',
+    'instruktur' => 'required|string',
+    'jabatan' => 'nullable|string',
+    'remarks' => 'nullable|string',
+    'participants' => 'required|array|min:1',
+], [
+    'kelompok.required' => 'Data tidak valid. Kelompok wajib diisi.',
+    'tempat.required' => 'Data tidak valid. Tempat wajib diisi.',
+    'tanggal.required' => 'Data tidak valid. Tanggal wajib diisi.',
+    'waktu_dari.required' => 'Data tidak valid. Waktu dari wajib diisi.',
+    'waktu_sampai.required' => 'Data tidak valid. Waktu sampai wajib diisi.',
+    'topik.required' => 'Data tidak valid. Topik wajib diisi.',
+    'instruktur.required' => 'Data tidak valid. Nama instruktur wajib diisi.',
+    'participants.required' => 'Data tidak valid. Minimal 1 peserta wajib dipilih.',
+    'participants.min' => 'Data tidak valid. Minimal 1 peserta wajib dipilih.',
+]);
 
     TrainingAttendance::create($validated);
 
@@ -152,20 +162,28 @@ class TrainingAttendanceController extends Controller
     public function update(Request $request, TrainingAttendance $trainingAttendance)
     {
         $validated = $request->validate([
-            'training_instruction_id' => 'nullable|exists:training_instruction,id', // ✅ TAMBAHAN
-
-            'kelompok' => 'required|string',
-            'tempat' => 'required|string',
-            'tanggal' => 'required|date',
-            'waktu_dari' => 'required|date_format:H:i',
-            'waktu_sampai' => 'required|date_format:H:i',
-            'topik' => 'required|string',
-            'instruktur' => 'required|string',
-            'instruktur_jabatan' => 'nullable|string', // ✅ TAMBAHAN
-            'jabatan' => 'nullable|string',
-            'remarks' => 'nullable|string',
-            'participants' => 'nullable|array',
-        ]);
+    'training_instruction_id' => 'nullable|exists:training_instruction,id',
+    'kelompok' => 'required|string',
+    'tempat' => 'required|string',
+    'tanggal' => 'required|date',
+    'waktu_dari' => 'required|date_format:H:i',
+    'waktu_sampai' => 'required|date_format:H:i',
+    'topik' => 'required|string',
+    'instruktur' => 'required|string',
+    'jabatan' => 'nullable|string',
+    'remarks' => 'nullable|string',
+    'participants' => 'required|array|min:1',
+], [
+    'kelompok.required' => 'Data tidak valid. Kelompok wajib diisi.',
+    'tempat.required' => 'Data tidak valid. Tempat wajib diisi.',
+    'tanggal.required' => 'Data tidak valid. Tanggal wajib diisi.',
+    'waktu_dari.required' => 'Data tidak valid. Waktu dari wajib diisi.',
+    'waktu_sampai.required' => 'Data tidak valid. Waktu sampai wajib diisi.',
+    'topik.required' => 'Data tidak valid. Topik wajib diisi.',
+    'instruktur.required' => 'Data tidak valid. Nama instruktur wajib diisi.',
+    'participants.required' => 'Data tidak valid. Minimal 1 peserta wajib dipilih.',
+    'participants.min' => 'Data tidak valid. Minimal 1 peserta wajib dipilih.',
+]);
 
         $trainingAttendance->update($validated);
 
