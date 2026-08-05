@@ -6,6 +6,7 @@ use App\Models\TrainingRecord;
 use App\Models\TrainingProgram;
 use App\Models\TrainingInstruction;
 use App\Models\Karyawan;
+use App\Services\AutoUploadFileService;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Illuminate\Http\JsonResponse;
@@ -88,6 +89,7 @@ class TrainingRecordController extends Controller
 }
 
     public function store(Request $request)
+    
     {
         // Log incoming data for debugging
         \Log::info('Training Record Store Request:', [
@@ -140,6 +142,9 @@ $record->trainingPrograms()->sync($programIds);
             'training_details' => $record->training_details,
         ]);
 
+         // ✅ TAMBAHAN BARU: auto-generate file PDF & Excel dari Training Record
+    app(AutoUploadFileService::class)->syncTrainingRecord($record);
+
         return back()->with('success', 'Training Record berhasil ditambahkan');
     }
 
@@ -183,6 +188,7 @@ $programIds = collect($validated['training_details'] ?? [])
     ->unique();
 $trainingRecord->trainingPrograms()->sync($programIds);
 
+app(AutoUploadFileService::class)->syncTrainingRecord($trainingRecord);
         return back()->with('success', 'Training Record berhasil diperbarui');
     }
 
@@ -190,6 +196,7 @@ $trainingRecord->trainingPrograms()->sync($programIds);
     {
         $trainingRecord->delete();
 
+        app(AutoUploadFileService::class)->removeGenerated(TrainingRecord::class, $trainingRecord->id);
         return back()->with('success', 'Training Record berhasil dihapus');
     }
 

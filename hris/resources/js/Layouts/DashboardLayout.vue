@@ -31,6 +31,18 @@ const menuItems = [
                 label: 'Training Attendance', 
                 route: 'training-attendance.index' 
             },
+            { 
+                icon: 'fas fa-clipboard-check', 
+                bgColor: 'bg-emerald-700',
+                label: 'Training Evaluation', 
+                route: 'training-evaluation.index' 
+            },
+            { 
+                icon: 'fas fa-history', 
+                bgColor: 'bg-emerald-700',
+                label: 'Training Record', 
+                route: 'training-record.index' 
+            },
         ]
     },
     { 
@@ -46,22 +58,10 @@ const menuItems = [
         route: 'upload-dokumentasi.index' 
     },
     { 
-        icon: 'fas fa-history', 
-        bgColor: 'bg-amber-500',
-        label: 'Training Record', 
-        route: 'training-record.index' 
-    },
-    { 
         icon: 'fas fa-chart-line', 
         bgColor: 'bg-rose-500',
         label: 'Key Performance Indicator', 
         route: 'key-performance-indicator.index' 
-    },
-    { 
-        icon: 'fas fa-clipboard-check', 
-        bgColor: 'bg-emerald-600',
-        label: 'Training Evaluation', 
-        route: 'training-evaluation.index' 
     },
     { 
         icon: 'fas fa-search', 
@@ -77,10 +77,23 @@ const menuItems = [
     },
 ];
 
-const expandedMenu = ref(null); // default: tidak ada yang dibuka
+// Cek apakah halaman saat ini termasuk dalam grup Training Program
+const isInTrainingProgramGroup = () => {
+    const trainingProgramRoutes = ['training-program.index', 'training-instruction.index', 'training-attendance.index', 'training-evaluation.index', 'training-record.index'];
+    return trainingProgramRoutes.some(r => route().current(r));
+};
+
+// Inisialisasi: cek localStorage dulu, kalau tidak ada, auto-detect dari halaman aktif
+const savedExpanded = localStorage.getItem('sidebar_expanded_menu');
+const expandedMenu = ref(
+    savedExpanded !== null
+        ? (savedExpanded === 'null' ? null : savedExpanded)
+        : (isInTrainingProgramGroup() ? 'Training Program' : null)
+);
 
 const toggleMenu = (label) => {
     expandedMenu.value = expandedMenu.value === label ? null : label;
+    localStorage.setItem('sidebar_expanded_menu', expandedMenu.value ?? 'null');
 };
 </script>
 

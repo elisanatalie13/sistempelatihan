@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\TrainingEvaluation;
 use App\Models\TrainingProgram; // ✅ TAMBAHAN
 use App\Models\Karyawan;
+use App\Services\AutoUploadFileService;
+use App\Services\TrainingRecordSyncService;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Illuminate\Http\JsonResponse;
@@ -178,11 +180,13 @@ class TrainingEvaluationController extends Controller
     $validated['before_training'] = $beforeTraining;
     $validated['after_training'] = $afterTraining;
 
-    TrainingEvaluation::create($validated);
+$evaluation = TrainingEvaluation::create($validated);
+
+    app(AutoUploadFileService::class)->syncTrainingEvaluation($evaluation);
+    app(TrainingRecordSyncService::class)->syncFromEvaluation($evaluation);
 
     return back()->with('success', 'Training Evaluation berhasil ditambahkan');
 }
-
     public function update(Request $request, TrainingEvaluation $trainingEvaluation)
 {
     $validated = $request->validate([
@@ -256,10 +260,17 @@ class TrainingEvaluationController extends Controller
 
     $trainingEvaluation->update($validated);
 
+    app(AutoUploadFileService::class)->syncTrainingEvaluation($trainingEvaluation);
+    app(TrainingRecordSyncService::class)->syncFromEvaluation($trainingEvaluation);
+
     return back()->with('success', 'Training Evaluation berhasil diperbarui');
 }
     public function destroy(TrainingEvaluation $trainingEvaluation)
     {
+        app(AutoUploadFileService::class)->removeGenerated(TrainingEvaluation::class, $trainingEvaluation->id);
+        app(TrainingRecordSyncService::class)->syncFromEvaluation($trainingEvaluation);
+        
+
         $trainingEvaluation->delete();
 
         return back()->with('success', 'Training Evaluation berhasil dihapus');

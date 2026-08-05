@@ -143,6 +143,7 @@ class AuditTrail extends Model
             'App\Models\UploadFile' => 'nama_file', 
             'App\Models\TrainingRecord' => 'nama_karyawan',      // ✅ baru
         'App\Models\TrainingAttendance' => 'topik',          // ✅ baru
+        'App\Models\TrainingEvaluation' => 'nama_peserta', // ✅ TAMBAHAN
         ];
 
         $field = $nameFields[$this->model_type] ?? null;

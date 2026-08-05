@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\TrainingAttendance;
 use App\Models\TrainingInstruction; // ✅ TAMBAHAN
 use App\Models\Karyawan;
+use App\Services\AutoUploadFileService;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Illuminate\Http\JsonResponse;
@@ -154,11 +155,12 @@ class TrainingAttendanceController extends Controller
     'participants.min' => 'Data tidak valid. Minimal 1 peserta wajib dipilih.',
 ]);
 
-    TrainingAttendance::create($validated);
+    $attendance = TrainingAttendance::create($validated);
+
+        app(AutoUploadFileService::class)->syncTrainingAttendance($attendance);
 
         return back()->with('success', 'Training Attendance berhasil ditambahkan');
     }
-
     public function update(Request $request, TrainingAttendance $trainingAttendance)
     {
         $validated = $request->validate([
@@ -187,11 +189,15 @@ class TrainingAttendanceController extends Controller
 
         $trainingAttendance->update($validated);
 
+        app(AutoUploadFileService::class)->syncTrainingAttendance($trainingAttendance);
+
         return back()->with('success', 'Training Attendance berhasil diperbarui');
     }
 
     public function destroy(TrainingAttendance $trainingAttendance)
     {
+        app(AutoUploadFileService::class)->removeGenerated(TrainingAttendance::class, $trainingAttendance->id);
+
         $trainingAttendance->delete();
 
         return back()->with('success', 'Training Attendance berhasil dihapus');

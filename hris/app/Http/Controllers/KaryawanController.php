@@ -198,15 +198,13 @@ class KaryawanController extends Controller
     public function store(Request $request)
     {
         $validated = $request->validate([
-    'nik' => 'required|string|unique:karyawan,nik',
+    'nik' => 'required|string',
     'nama_karyawan' => 'required|string',
     'department' => 'required|string',
     'seksi' => 'required|string',
     'jabatan' => 'required|string',
     'lok' => 'required|string',
     'manager' => 'required|string',
-], [
-    'nik.unique' => 'NIK ini sudah pernah ditambahkan sebelumnya',
 ]);
 
         Karyawan::create($validated);
@@ -217,15 +215,13 @@ class KaryawanController extends Controller
     public function update(Request $request, Karyawan $karyawan)
     {
         $validated = $request->validate([
-    'nik' => 'required|string|unique:karyawan,nik,' . $karyawan->id,
+    'nik' => 'required|string',
     'nama_karyawan' => 'required|string',
     'department' => 'required|string',
     'seksi' => 'required|string',
     'jabatan' => 'required|string',
     'lok' => 'required|string',
     'manager' => 'required|string',
-], [
-    'nik.unique' => 'NIK ini sudah pernah ditambahkan sebelumnya',
 ]);
 
         $karyawan->update($validated);

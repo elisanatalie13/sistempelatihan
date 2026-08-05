@@ -21,11 +21,11 @@ const props = defineProps({
 
 const canCreate = computed(() => true);
 const canUpdate = computed(() => {
-    const roles = ['HRD Training Batam','HRD Asisten Manajer Jakarta',];
+    const roles = ['HRD Training Batam', 'HRD Manajer Jakarta', 'HRD Asisten Manajer Jakarta', 'HRD Personalia Batam', 'HRD Payroll Batam'];
     return roles.includes(props.userRole);
 });
 const canDelete = computed(() => {
-    const roles = ['HRD Training Batam',];
+    const roles = ['HRD Training Batam', 'HRD Manajer Jakarta', 'HRD Personalia Batam'];
     return roles.includes(props.userRole);
 });
 

@@ -53,8 +53,8 @@ class User extends Authenticatable
         $role = $this->role;
 
         $permissions = [
-            'CRUD' => ['HRD Training Batam',],
-            'CRU' => ['HRD Asisten Manajer Jakarta',],
+            'CRUD' => ['HRD Training Batam', 'HRD Manajer Jakarta', 'HRD Personalia Batam'],
+            'CRU' => ['HRD Asisten Manajer Jakarta', 'HRD Payroll Batam'],
             'CR' => ['HRD Supervisor Jakarta'],
         ];
 

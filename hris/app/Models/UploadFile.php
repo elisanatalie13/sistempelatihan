@@ -16,6 +16,8 @@ class UploadFile extends Model
         'file_type',
         'file_size',
         'keterangan',
+        'source_type', // ✅ baru: penanda asal data (training_record/training_attendance/training_evaluation)
+        'source_id',   // ✅ baru: ID record asalnya
     ];
 
     protected $casts = [
